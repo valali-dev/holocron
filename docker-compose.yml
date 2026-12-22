@@ -25,6 +25,10 @@ services:
     cap_drop: [ALL]
     security_opt:
       - no-new-privileges:true
+    environment:
+      # From .env, for the messages to the phone. Empty means no messages.
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
     networks: [default, docker, ollama]
     depends_on: [docker-proxy]
 

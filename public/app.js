@@ -1,8 +1,9 @@
 import { texts, replaceTexts } from './texts.js';
-import { $, fill, el, icon, iconButton, patch } from './dom.js';
+import { $, fill, el, icon, iconButton, patch, toast } from './dom.js';
 import { percent, bytes, duration } from './format.js';
 import { copyText, serviceText, systemText, statLines, backupLines, backupState } from './copy.js';
 import { setDevices, onDevicesChanged } from './devices.js';
+import { request } from './dialogs.js';
 import { showHistory } from './history.js';
 import { onThemeChanged, renderThemes } from './themes.js';
 
@@ -286,7 +287,7 @@ function renderServices(services, totalMemory) {
   patch($('services'), services.map((s) => serviceCard(s, totalMemory)));
 }
 
-function render({ host, services, devices, backups, configError }) {
+function render({ host, services, devices, backups, alerts, configError }) {
   $('config-error').textContent = configError ? fill(texts.configError, { error: configError }) : '';
   $('config-error').hidden = !configError;
   renderServices(services, host.memory?.total);
@@ -297,6 +298,9 @@ function render({ host, services, devices, backups, configError }) {
   ]);
   patch($('storage'), [...host.disks.map(diskCard), ...raidCards(host.raid)]);
   renderBackups(backups);
+  $('alerts-state').textContent = !alerts.ready ? texts.alertsOff
+    : alerts.error ? fill(texts.alertsFailed, alerts) : texts.alertsReady;
+  $('alerts-test').hidden = !alerts.ready;
   renderSummary();
 }
 
@@ -354,6 +358,20 @@ function applyTexts() {
 applyTexts();
 onThemeChanged(applyTexts);
 onDevicesChanged(refresh);
+
+$('alerts-test').addEventListener('click', async () => {
+  const button = $('alerts-test');
+  $('alerts-error').textContent = '';
+  button.disabled = true;
+  try {
+    await request('POST', '/api/alerts/test');
+    toast(texts.alertsSent);
+  } catch (err) {
+    $('alerts-error').textContent = err.message;
+  } finally {
+    button.disabled = false;
+  }
+});
 
 document.addEventListener('click', (event) => {
   const id = event.target.closest('[data-history]')?.dataset.history;

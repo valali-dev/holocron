@@ -99,29 +99,14 @@ export function createHistory(file) {
   };
 }
 
-// Measures at every full minute.
-export function startRecording(history, readHost, readContainers) {
-  let timer = null;
-
-  async function record() {
-    const [host, containers] = await Promise.all([readHost(), readContainers().catch(() => [])]);
-    const rows = [
-      ['', 'cpu', host.cpu?.percent],
-      ['', 'memory', host.memory && (host.memory.used / host.memory.total) * 100],
-      ['', 'temperature', host.temperature ?? undefined],
-    ];
-    for (const c of containers) {
-      rows.push([c.id, 'cpu', c.cpu ?? undefined], [c.id, 'memory', c.memory ?? undefined]);
-    }
-    history.add(Date.now() / 1000, rows);
+export function toRows(host, containers) {
+  const rows = [
+    ['', 'cpu', host.cpu?.percent],
+    ['', 'memory', host.memory && (host.memory.used / host.memory.total) * 100],
+    ['', 'temperature', host.temperature ?? undefined],
+  ];
+  for (const c of containers || []) {
+    rows.push([c.id, 'cpu', c.cpu ?? undefined], [c.id, 'memory', c.memory ?? undefined]);
   }
-
-  function plan() {
-    timer = setTimeout(() => {
-      record().catch((err) => console.error('Cannot record the history:', err.message)).finally(plan);
-    }, 60000 - (Date.now() % 60000));
-  }
-
-  record().catch((err) => console.error('Cannot record the history:', err.message)).finally(plan);
-  return () => clearTimeout(timer);
+  return rows;
 }

@@ -22,6 +22,7 @@ Update: `git pull`, then the same command again.
 | `src/config.js` | Applies `config/services.json` |
 | `src/history.js` | Records one value per minute, keeps 30 days in `data/history.db` (SQLite) |
 | `src/collector.js` | Third container: counts wiki pages and looks at the backups, see below |
+| `src/alerts.js`, `src/telegram.js` | Messages to Telegram, see below |
 | `src/backups.js` | Decides whether the backups are recent enough |
 | `src/ollama.js` | Asks Ollama for installed and loaded models |
 | `src/devices.js`, `src/themes.js`, `src/store.js` | Devices and themes added on the page |
@@ -58,6 +59,28 @@ the repo. Everyone who can open the page can change them, because there is no lo
 ## Copy
 
 The small button on a service and the one next to "Server" copy the values as plain text, one per line.
+
+## Messages to Telegram
+
+Holocron checks every minute and writes to a Telegram bot when
+
+- a RAID array lost a disk, is inactive, missing or being rebuilt: at once
+- a service has crashed, keeps restarting or reports a problem: after 5 minutes. Stopped on purpose does not count
+- a backup is too old, empty or missing
+
+A problem that stays is repeated once a day, and there is a message when it is over. The messages contain no addresses,
+host names or user names. If the server or its internet connection is down, nothing can be sent.
+
+Set up: create a bot with @BotFather and put its token into `.env` in this folder (`chmod 600 .env`):
+
+    TELEGRAM_BOT_TOKEN=...
+    TELEGRAM_CHAT_ID=...
+
+`docker compose up -d`, write anything to the bot, then `docker compose exec holocron node src/telegram-id.js` shows the
+chat ID. After adding it, run `docker compose up -d` once more and use "Send test message" in the menu.
+
+`alerts` in `config/services.json` switches each kind on or off and sets `serviceMinutes`. `"alerts": false` on a single
+service leaves out only that one.
 
 ## Themes
 
@@ -101,4 +124,4 @@ Every minute, also when nobody has the page open. One point in the chart is 1 mi
 - [x] Part 3: links, reachability check, own names/icons/hidden services by file, links to other devices
 - [x] Devices on the page, Open buttons, menu with dark and light theme
 - [x] History, numbers from the services, backup status, own themes
-- Later: message to the phone when a RAID disk fails or a service crashes
+- [x] Messages to Telegram

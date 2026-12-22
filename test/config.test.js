@@ -24,7 +24,7 @@ test('mistakes in the file are reported', () => {
 });
 
 test('missing file is fine, the shipped file is valid', async () => {
-  assert.deepEqual(await readConfig('/does/not/exist'), { services: {}, backups: {}, error: null });
+  assert.deepEqual(await readConfig('/does/not/exist'), { services: {}, backups: {}, alerts: {}, error: null });
   parseConfig(await fs.readFile(new URL('../config/services.json', import.meta.url), 'utf8'));
 });
 

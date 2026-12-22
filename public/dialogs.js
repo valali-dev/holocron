@@ -10,7 +10,7 @@ export async function request(method, url, body) {
       method,
       headers: { 'Content-Type': 'application/json' },
       body: body && JSON.stringify(body),
-      signal: AbortSignal.timeout(8000),
+      signal: AbortSignal.timeout(12000),
     });
   } catch (err) {
     console.error(err);

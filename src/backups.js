@@ -28,6 +28,7 @@ export function judgeBackups(report, settings, now) {
     const name = own.name || backup.kind;
     return {
       id: backup.id,
+      group: name, // without the name of the repository, which is often a user
       name: backup.repo && !settings[backup.id]?.name ? `${name} (${backup.repo})` : name,
       icon: own.icon,
       state,

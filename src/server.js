@@ -7,7 +7,10 @@ import { readConfig, applyConfig } from './config.js';
 import { InputError } from './store.js';
 import { createDeviceStore } from './devices.js';
 import { createThemeStore } from './themes.js';
-import { createHistory, startRecording, RANGES } from './history.js';
+import { createHistory, toRows, RANGES } from './history.js';
+import { everyMinute } from './minute.js';
+import { createAlerts } from './alerts.js';
+import { createTelegram } from './telegram.js';
 import { readCollected, judgeBackups } from './backups.js';
 import { createOllamaReader } from './ollama.js';
 
@@ -17,6 +20,7 @@ const PUBLIC = path.join(ROOT, 'public');
 const CONFIG = path.join(ROOT, 'config/services.json');
 const DATA = process.env.DATA_DIR || path.join(ROOT, 'data');
 const DOCKER_PROXY = process.env.DOCKER_PROXY || 'http://docker-proxy:2375';
+const COLLECTED = path.join(DATA, 'collected/status.json');
 const MAX_BODY = 200000;
 
 // Only these files are ever served.
@@ -67,12 +71,41 @@ const themes = createThemeStore(path.join(DATA, 'themes.json'));
 let history = null;
 try {
   history = createHistory(path.join(DATA, 'history.db'));
-  // Own readers, so every value is the average of the whole minute.
-  const minute = { maxSampleAge: 90000 };
-  startRecording(history, createHostReader({ ...HOST, ...minute }), createContainerReader(DOCKER_PROXY, minute));
 } catch (err) {
   console.error('There will be no history:', err.message);
 }
+
+const alerts = createAlerts(path.join(DATA, 'alerts.json'), createTelegram({
+  token: process.env.TELEGRAM_BOT_TOKEN,
+  chat: process.env.TELEGRAM_CHAT_ID,
+}));
+
+// Own readers, so every recorded value is the average of the whole minute.
+const minute = { maxSampleAge: 90000 };
+const readHostMinute = createHostReader({ ...HOST, ...minute });
+const readContainersMinute = createContainerReader(DOCKER_PROXY, minute);
+
+everyMinute(async () => {
+  const now = Date.now() / 1000;
+  const [host, containers, config, report] = await Promise.all([
+    readHostMinute(),
+    readContainersMinute().catch(() => null),
+    readConfig(CONFIG),
+    readCollected(COLLECTED, now),
+  ]);
+  try {
+    history?.add(now, toRows(host, containers));
+  } catch (err) {
+    console.error('Cannot record the history:', err.message);
+  }
+  // With a mistake in the config, names and limits would be wrong.
+  if (config.error) return;
+  await alerts.check({
+    host,
+    services: containers && applyConfig(containers, config.services),
+    backups: judgeBackups(report, config.backups, now),
+  }, config.alerts);
+});
 
 // Numbers from the services themselves, chosen with "stats" in the config.
 async function addStats(services, report) {
@@ -80,7 +113,7 @@ async function addStats(services, report) {
     ollama: () => readOllama().catch(() => null),
     grimoire: () => report?.wiki && { type: 'grimoire', ...report.wiki },
   };
-  return Promise.all(services.map(async ({ stats, ...service }) => ({
+  return Promise.all(services.map(async ({ stats, alerts: _, ...service }) => ({
     ...service,
     stats: service.state === 'running' && Object.hasOwn(readers, stats) ? await readers[stats]() : null,
   })));
@@ -93,7 +126,7 @@ async function readStatus() {
   const [host, config, report, containers, deviceList] = await Promise.all([
     readHost(),
     readConfig(CONFIG),
-    readCollected(path.join(DATA, 'collected/status.json'), now),
+    readCollected(COLLECTED, now),
     // Without Docker the server values must still be shown.
     readContainers().then((list) => {
       dockerDown = false;
@@ -113,6 +146,7 @@ async function readStatus() {
     services: containers && await addStats(applyConfig(containers, config.services), report),
     backups: judgeBackups(report, config.backups, now),
     devices: deviceList,
+    alerts: alerts.state(),
     configError: config.error,
   };
 }
@@ -137,6 +171,11 @@ function isOwnPage(req) {
 
 async function change(req, url) {
   if (!isOwnPage(req)) throw new InputError('Not allowed.', 403);
+  if (req.method === 'POST' && url === '/api/alerts/test') {
+    if (!alerts.state().ready) throw new InputError('Telegram is not set up yet. The README explains how.');
+    if (!await alerts.test()) throw new InputError('Wait a few seconds before the next test.', 429);
+    return {};
+  }
   const [, kind, id] = url.match(/^\/api\/(devices|themes)(?:\/([\w-]+))?$/) || [];
   const store = { devices, themes }[kind];
   if (store && !id && req.method === 'POST') return store.add(await readJson(req));

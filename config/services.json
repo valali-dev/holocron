@@ -10,5 +10,6 @@
   "backups": {
     "wiki": { "name": "Grimoire", "icon": "📖", "maxAgeDays": 8 },
     "restic": { "name": "restic", "icon": "💾", "maxAgeDays": 7 }
-  }
+  },
+  "alerts": { "raid": true, "services": true, "backups": true, "serviceMinutes": 5 }
 }
