@@ -1,0 +1,102 @@
+:root {
+  color-scheme: dark light;
+  --bg: #11151a;
+  --surface: #1a2027;
+  --border: #2c353f;
+  --text: #e8ecf0;
+  --text-muted: #a3aeb9;
+  --track: #2c353f;
+  --accent: #4aa3df;
+  --good: #35b36b;
+  --warning: #e5a50a;
+  --critical: #ee5c5c;
+}
+
+@media (prefers-color-scheme: light) {
+  :root {
+    --bg: #f3f5f7;
+    --surface: #ffffff;
+    --border: #d8dee4;
+    --text: #1a2129;
+    --text-muted: #566270;
+    --track: #e1e6eb;
+    --accent: #1f78b4;
+    --good: #1c8449;
+    --warning: #a86500;
+    --critical: #c93232;
+  }
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+body {
+  margin: 0 auto;
+  max-width: 1200px;
+  padding: 24px 20px 40px;
+  background: var(--bg);
+  color: var(--text);
+  font: 16px/1.45 system-ui, sans-serif;
+}
+
+header { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; }
+h1 { margin: 0; font-size: 1.6rem; }
+h2 { margin: 28px 0 12px; font-size: 1.1rem; }
+#hostname { color: var(--text-muted); overflow-wrap: anywhere; }
+
+#offline {
+  margin: 16px 0 0;
+  padding: 10px 14px;
+  border: 1px solid var(--critical);
+  border-radius: 8px;
+}
+.stale { opacity: 0.5; }
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr));
+  gap: 12px;
+}
+
+.card {
+  min-width: 0;
+  padding: 14px 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.card h3 { margin: 0; font-size: 0.9rem; font-weight: 500; color: var(--text-muted); }
+.value { margin: 2px 0 0; font-size: 1.6rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.detail { margin: 6px 0 0; font-size: 0.875rem; color: var(--text-muted); overflow-wrap: anywhere; }
+
+.meter { height: 8px; margin-top: 8px; border-radius: 4px; background: var(--track); overflow: hidden; }
+.meter > div { height: 100%; border-radius: 4px; background: var(--level, var(--accent)); transition: width 0.4s; }
+
+.status { display: inline-flex; align-items: center; gap: 6px; margin: 6px 0 0; font-size: 0.875rem; }
+.status::before {
+  content: attr(data-icon);
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--level);
+  color: var(--surface);
+  font-size: 12px;
+  font-weight: 700;
+}
+.value.status { font-size: 1.6rem; margin-top: 2px; gap: 8px; }
+.value.status::before { width: 24px; height: 24px; font-size: 15px; }
+
+.good { --level: var(--good); }
+.warning { --level: var(--warning); }
+.critical { --level: var(--critical); }
+
+@media (max-width: 600px) {
+  body { padding: 16px 12px 32px; }
+  /* Two small cards per row, so everything fits without much scrolling. */
+  #server { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .card { padding: 12px; }
+  .value, .value.status { font-size: 1.3rem; }
+}
+@media (prefers-reduced-motion: reduce) { .meter > div { transition: none; } }

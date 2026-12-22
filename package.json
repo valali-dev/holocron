@@ -1,0 +1,12 @@
+{
+  "name": "holocron",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Homelab dashboard",
+  "type": "module",
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test"
+  },
+  "engines": { "node": ">=22" }
+}

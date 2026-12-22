@@ -1,0 +1,23 @@
+services:
+  holocron:
+    build: .
+    container_name: holocron
+    restart: unless-stopped
+    init: true
+    ports:
+      # Only the LAN and Tailscale addresses: Docker ports bypass ufw.
+      - "192.168.1.100:3200:3000"
+      - "100.100.53.111:3200:3000"
+    volumes:
+      # Host name of the server. The file lives on the SSD, so it is also
+      # used to measure the free space there.
+      - /etc/hostname:/host/hostname:ro
+      # Any file on the HDDs is enough to measure their free space. ~/stacks
+      # is on the RAID, so this very file does the job without giving the
+      # container access to the data on /mnt/data.
+      - ./docker-compose.yml:/host/hdd-probe:ro
+    # Holocron only reads and displays, so it gets no rights beyond that.
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
