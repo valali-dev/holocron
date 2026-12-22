@@ -3,5 +3,6 @@
 .gitignore
 node_modules
 test
+config
 README.md
 docker-compose.yml

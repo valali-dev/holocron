@@ -46,6 +46,12 @@ export function cpuShare(before, after) {
   return Math.min(100, Math.max(0, ((after.cpu - before.cpu) / system) * 100));
 }
 
+// Ports that can be opened from other devices, lowest first.
+export function publicPorts(ports = []) {
+  const open = ports.filter((p) => p.Type === 'tcp' && p.PublicPort && !/^(127\.|::1$)/.test(p.IP || ''));
+  return [...new Set(open.map((p) => p.PublicPort))].sort((a, b) => a - b);
+}
+
 export function createContainerReader(proxy) {
   let samples = new Map();
 
@@ -78,7 +84,8 @@ export function createContainerReader(proxy) {
 
     return list.map((c) => {
       const result = {
-        name: (c.Names?.[0] || c.Id.slice(0, 12)).replace(/^\//, ''),
+        id: (c.Names?.[0] || c.Id.slice(0, 12)).replace(/^\//, ''),
+        ports: publicPorts(c.Ports),
         ...parseState(c.State, c.Status),
       };
       if (c.State === 'running') {
@@ -88,7 +95,7 @@ export function createContainerReader(proxy) {
         result.memory = now?.memory ?? null;
       }
       return result;
-    }).sort((a, b) => a.name.localeCompare(b.name));
+    });
   }
 
   return cached(measure);

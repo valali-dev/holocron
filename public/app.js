@@ -2,6 +2,8 @@ import { texts } from './texts.js';
 
 const REFRESH_MS = 3000;
 const TIMEOUT_MS = 8000;
+const CHECK_MS = 30000;
+const CHECK_TIMEOUT_MS = 5000;
 const ICONS = { good: '✓', warning: '!', critical: '✕', off: '–' };
 
 const $ = (id) => document.getElementById(id);
@@ -13,6 +15,28 @@ function el(tag, className, text) {
   if (className) node.className = className;
   if (text != null) node.textContent = text;
   return node;
+}
+
+// Changes only what is different. Replacing the cards on every refresh would
+// swallow a click that happens at that moment and lose the keyboard focus.
+function patch(parent, next) {
+  next.forEach((node, i) => {
+    const old = parent.childNodes[i];
+    if (!old) parent.append(node);
+    else if (old.nodeName !== node.nodeName) old.replaceWith(node);
+    else if (old.nodeType === Node.TEXT_NODE) {
+      if (old.data !== node.data) old.data = node.data;
+    } else {
+      for (const { name } of [...old.attributes]) if (!node.hasAttribute(name)) old.removeAttribute(name);
+      for (const { name, value } of node.attributes) {
+        // The security policy of the page forbids style as a plain attribute.
+        if (name === 'style') old.style.cssText = value;
+        else if (old.getAttribute(name) !== value) old.setAttribute(name, value);
+      }
+      patch(old, [...node.childNodes]);
+    }
+  });
+  while (parent.childNodes.length > next.length) parent.lastChild.remove();
 }
 
 function bytes(n) {
@@ -138,22 +162,65 @@ function raidCards(raid) {
   });
 }
 
-const CONTAINER_LEVELS = {
-  running: 'good', starting: 'warning', unhealthy: 'critical', paused: 'warning',
+const SERVICE_LEVELS = {
+  running: 'good', silent: 'critical', starting: 'warning', unhealthy: 'critical', paused: 'warning',
   restarting: 'critical', stopped: 'off', crashed: 'critical', created: 'off',
 };
 
-function containerCard(container, totalMemory) {
-  const { name, state, since, exitCode, cpu, memory } = container;
-  const node = el('div', 'card service');
+function linkCard({ name, icon, description }, href, className) {
+  const node = el(href ? 'a' : 'div', `card ${className}`);
+  if (href) node.href = href;
+  const head = el('div', 'head');
+  const box = el('span', 'icon', icon || name[0].toUpperCase());
+  box.setAttribute('aria-hidden', 'true');
+  const title = el('div');
+  title.append(el('h3', '', name));
+  if (description) title.append(el('p', 'detail', description));
+  head.append(box, title);
+  node.append(head);
+  return node;
+}
+
+// The services use the same host name as this page, so the links work
+// at home as well as through Tailscale.
+const address = ({ url, port, path }) => url
+  || (port && `http://${location.hostname}:${port}/${(path || '').replace(/^\//, '')}`);
+
+// A container can run while the program inside hangs. So the page asks every
+// service for a sign of life. What it answers does not matter.
+const checks = new Map();
+
+async function check(url) {
+  const last = checks.get(url) || { failures: 0, next: 0 };
+  if (Date.now() < last.next) return;
+  checks.set(url, { ...last, next: Infinity });
+  let failures = 0;
+  try {
+    await fetch(url, {
+      method: 'HEAD', mode: 'no-cors', credentials: 'omit', cache: 'no-store', signal: AbortSignal.timeout(CHECK_TIMEOUT_MS),
+    });
+  } catch {
+    failures = last.failures + 1;
+  }
+  // After a failure ask again soon, so a short hiccup causes no alarm.
+  checks.set(url, { failures, next: Date.now() + (failures ? 0 : CHECK_MS) });
+}
+
+function serviceCard(service, totalMemory) {
+  const { name, since, exitCode, cpu, memory } = service;
+  const isUp = cpu !== undefined;
+  const url = isUp ? address(service) : null;
+  let { state } = service;
+  if (url) {
+    check(url);
+    if (state === 'running' && checks.get(url).failures >= 2) state = 'silent';
+  }
+  const node = linkCard(service, service.link ? url : null, 'service');
   const time = since && (exitCode == null
     ? fill(texts.up, { time: since })
     : fill(texts.exitedAgo, { code: exitCode, time: since }));
-  node.append(
-    el('h3', '', name),
-    status(CONTAINER_LEVELS[state], [texts.containerStates[state], time].filter(Boolean).join(' · ')),
-  );
-  if (cpu != null || memory != null) {
+  node.append(status(SERVICE_LEVELS[state], [texts.containerStates[state], time].filter(Boolean).join(' · ')));
+  if (isUp) {
     const usage = el('div', 'usage');
     const add = (label, value, p) => {
       const cell = el('div');
@@ -167,30 +234,34 @@ function containerCard(container, totalMemory) {
   return node;
 }
 
-function renderContainers(containers, totalMemory) {
-  if (!containers?.length) {
+function renderServices(services, totalMemory) {
+  if (!services?.length) {
     $('counts').textContent = '';
-    $('services').replaceChildren(containers
+    patch($('services'), [services
       ? el('p', 'detail', texts.servicesNone)
-      : status('critical', texts.servicesUnavailable));
+      : status('critical', texts.servicesUnavailable)]);
     return;
   }
-  const up = containers.filter((c) => c.cpu !== undefined).length;
-  const down = containers.length - up;
+  const up = services.filter((s) => s.cpu !== undefined).length;
+  const down = services.length - up;
   $('counts').textContent = [
     fill(texts.countRunning, { n: up }),
     down && fill(texts.countStopped, { n: down }),
   ].filter(Boolean).join(', ');
-  $('services').replaceChildren(...containers.map((c) => containerCard(c, totalMemory)));
+  patch($('services'), services.map((s) => serviceCard(s, totalMemory)));
 }
 
-function render({ host, containers }) {
+function render({ host, services, links, configError }) {
+  $('config-error').textContent = configError ? fill(texts.configError, { error: configError }) : '';
+  $('config-error').hidden = !configError;
+  renderServices(services, host.memory?.total);
+  $('links-section').hidden = !links.length;
+  patch($('links'), links.map((link) => linkCard(link, link.url, 'service')));
   $('hostname').textContent = host.hostname || '';
-  $('server').replaceChildren(
+  patch($('server'), [
     cpuCard(host.cpu), memoryCard(host.memory), temperatureCard(host.temperature), uptimeCard(host.uptime),
-  );
-  renderContainers(containers, host.memory?.total);
-  $('storage').replaceChildren(...host.disks.map(diskCard), ...raidCards(host.raid));
+  ]);
+  patch($('storage'), [...host.disks.map(diskCard), ...raidCards(host.raid)]);
 }
 
 let lastUpdate = null;

@@ -19,9 +19,33 @@ Update: `git pull`, then the same command again.
 | `src/server.js` | Web server: serves the page and `/api/status` |
 | `src/host.js` | Reads CPU, memory, temperature, uptime, disks and RAID |
 | `src/containers.js` | Lists the containers and works out their CPU and memory use |
+| `src/config.js` | Applies `config/services.json` |
 | `src/docker-proxy.js` | Second, tiny container: the only one with access to Docker, see below |
 | `public/` | The page. All visible texts are in `texts.js`, all colours at the top of `style.css` |
+| `config/services.json` | Names, icons, order and links, see below |
 | `test/` | Tests, run with `npm test` (Node 22 or newer, no packages needed) |
+
+## config/services.json
+
+Edit, commit, push, then `git pull` on the server. No restart needed. A mistake in the file is shown on the page.
+
+`services` changes how a container is shown. The key is the container name (`docker ps`), every field is optional, and
+the order in the file is the order on the page. Containers that are not in the file follow after them.
+
+| Field | Meaning |
+|---|---|
+| `name`, `icon`, `description` | What the card shows. `icon` is an emoji; without one the first letter is used |
+| `hide` | `true` hides the container |
+| `link` | `false` for services without a web page: the card cannot be clicked, but is still checked |
+| `port` | Which port to open, if there are several (default: the lowest) |
+| `path` | Page to open, for example `admin` |
+| `url` | Full address instead of port and path |
+
+`links` are plain links to other devices, without status:
+
+    "links": [
+      { "name": "Router", "icon": "🌐", "url": "http://ADDRESS", "description": "Optional" }
+    ]
 
 ## Rules
 
@@ -29,8 +53,10 @@ Update: `git pull`, then the same command again.
 - Access to the Docker socket means full control of the server. So the dashboard itself never gets it: `docker-proxy.js`
   has it and answers exactly two read-only questions (list of containers, usage of one container). Passwords from `.env`
   files, logs and all commands stay out of reach. It has no port to the outside.
+- "Not answering" means: the container runs, but its port did not react twice in a row. The browser asks, about every
+  30 seconds, so it shows what the device in your hand can really reach.
 - CPU per service is the share of the whole server (100% = all cores busy), so it compares with the CPU card.
-- New containers show up by themselves. The label `holocron.hide: "true"` hides one.
+- New containers show up by themselves. The label `holocron.hide: "true"` or the config file hides one.
 - No login, so it is only bound to the LAN and Tailscale addresses.
 - The page asks for new values every 3 seconds, and only while it is visible.
 - A value that cannot be read shows "Not available"; the rest keeps working.
@@ -39,5 +65,5 @@ Update: `git pull`, then the same command again.
 
 - [x] Part 1: server values
 - [x] Part 2: containers with status, uptime, CPU and memory
-- [ ] Part 3: links, reachability check, own names/icons/hidden services by file, links to other devices
+- [x] Part 3: links, reachability check, own names/icons/hidden services by file, links to other devices
 - Later: themes, history, values from the services themselves

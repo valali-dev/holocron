@@ -7,6 +7,8 @@ export const texts = {
   servicesNone: 'No containers found',
   countRunning: '{n} running',
   countStopped: '{n} not running',
+  links: 'Other devices',
+  configError: 'Mistake in config/services.json: {error}',
   storage: 'Storage',
   cpu: 'CPU',
   memory: 'Memory',
@@ -21,6 +23,7 @@ export const texts = {
   exitedAgo: 'Exit code {code}, {time}',
   containerStates: {
     running: 'Running',
+    silent: 'Not answering',
     starting: 'Starting',
     unhealthy: 'Unhealthy',
     paused: 'Paused',

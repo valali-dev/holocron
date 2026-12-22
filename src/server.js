@@ -3,8 +3,10 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { createHostReader } from './host.js';
 import { createContainerReader } from './containers.js';
+import { readConfig, applyConfig } from './config.js';
 
 const PORT = Number(process.env.PORT) || 3000;
+const CONFIG = path.join(import.meta.dirname, '../config/services.json');
 const PUBLIC = path.join(import.meta.dirname, '../public');
 
 // Only these files are ever served.
@@ -17,7 +19,8 @@ const FILES = {
 };
 
 const HEADERS = {
-  'Content-Security-Policy': "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+  // connect-src: the page itself checks whether the services answer.
+  'Content-Security-Policy': "default-src 'self'; connect-src 'self' http: https:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'no-referrer',
 };
@@ -35,8 +38,9 @@ const readContainers = createContainerReader(process.env.DOCKER_PROXY || 'http:/
 let dockerDown = false;
 
 async function readStatus() {
-  const [host, containers] = await Promise.all([
+  const [host, config, containers] = await Promise.all([
     readHost(),
+    readConfig(CONFIG),
     // Without Docker the server values must still be shown.
     readContainers().then((list) => {
       dockerDown = false;
@@ -47,7 +51,12 @@ async function readStatus() {
       return null;
     }),
   ]);
-  return { host, containers };
+  return {
+    host,
+    services: containers && applyConfig(containers, config.services),
+    links: config.links,
+    configError: config.error,
+  };
 }
 
 const API = {

@@ -15,14 +15,19 @@
     <span id="hostname"></span>
   </header>
   <p id="offline" role="status" hidden></p>
+  <p id="config-error" role="status" hidden></p>
   <main id="content" aria-busy="true">
-    <section>
-      <h2 data-text="server"></h2>
-      <div class="grid" id="server"></div>
-    </section>
     <section>
       <h2><span data-text="services"></span> <span id="counts"></span></h2>
       <div class="grid" id="services"></div>
+    </section>
+    <section id="links-section" hidden>
+      <h2 data-text="links"></h2>
+      <div class="grid" id="links"></div>
+    </section>
+    <section>
+      <h2 data-text="server"></h2>
+      <div class="grid" id="server"></div>
     </section>
     <section>
       <h2 data-text="storage"></h2>
