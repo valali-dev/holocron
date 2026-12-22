@@ -7,5 +7,7 @@
     "rest-server": { "name": "Backup server", "icon": "💾", "description": "For restic backups", "link": false },
     "holocron": { "name": "Holocron", "icon": "🔷", "description": "This dashboard", "link": false }
   },
-  "links": []
+  "links": [
+    { "name": "Router", "icon": "🌐", "url": "http://ROUTER-IP", "description": "Sunrise box" }
+  ]
 }
