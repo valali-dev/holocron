@@ -4,7 +4,7 @@ import fs from 'node:fs/promises';
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 
 export function parseConfig(text) {
-  const { services = {} } = JSON.parse(text);
+  const { services = {}, backups = {} } = JSON.parse(text);
   if (!isObject(services)) throw new Error('"services" must be written in { }');
   for (const [id, entry] of Object.entries(services)) {
     if (!isObject(entry)) throw new Error(`${id}: must be written in { }`);
@@ -12,7 +12,12 @@ export function parseConfig(text) {
       throw new Error(`${id}: "url" must start with http:// or https://`);
     }
   }
-  return { services };
+  if (!isObject(backups)) throw new Error('"backups" must be written in { }');
+  for (const [id, entry] of Object.entries(backups)) {
+    if (!isObject(entry)) throw new Error(`${id}: must be written in { }`);
+    if (entry.maxAgeDays != null && !(entry.maxAgeDays > 0)) throw new Error(`${id}: "maxAgeDays" must be a number above 0`);
+  }
+  return { services, backups };
 }
 
 // The file is read again every time, so changes need no restart. With a
@@ -21,7 +26,7 @@ export async function readConfig(file) {
   try {
     return { ...parseConfig(await fs.readFile(file, 'utf8')), error: null };
   } catch (err) {
-    return { services: {}, error: err.code === 'ENOENT' ? null : err.message };
+    return { services: {}, backups: {}, error: err.code === 'ENOENT' ? null : err.message };
   }
 }
 
@@ -43,6 +48,7 @@ export function applyConfig(containers, services) {
         path: own.path,
         url: own.url,
         link: own.link !== false,
+        stats: own.stats,
       };
     });
 }

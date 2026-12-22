@@ -6,4 +6,5 @@ COPY --chmod=755 src ./src
 COPY --chmod=755 public ./public
 USER node
 EXPOSE 3000
-CMD ["node", "src/server.js"]
+# The built-in SQLite works, but Node still prints a warning about it.
+CMD ["node", "--disable-warning=ExperimentalWarning", "src/server.js"]

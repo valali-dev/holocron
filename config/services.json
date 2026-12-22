@@ -1,10 +1,14 @@
 {
   "services": {
-    "mdwiki": { "name": "Grimoire", "icon": "📖", "description": "My wiki" },
+    "mdwiki": { "name": "Grimoire", "icon": "📖", "description": "My wiki", "stats": "grimoire" },
     "open-webui": { "name": "Open WebUI", "icon": "💬", "description": "Chat with the local models" },
     "bifrost": { "name": "Bifrost", "icon": "🌈", "description": "Gateway to the cloud models" },
-    "ollama": { "name": "Ollama", "icon": "🦙", "description": "Runs the local models" },
+    "ollama": { "name": "Ollama", "icon": "🦙", "description": "Runs the local models", "stats": "ollama" },
     "rest-server": { "name": "Backup server", "icon": "💾", "description": "For restic backups", "link": false },
     "holocron": { "name": "Holocron", "icon": "🔷", "description": "This dashboard", "link": false }
+  },
+  "backups": {
+    "wiki": { "name": "Grimoire", "icon": "📖", "maxAgeDays": 8 },
+    "restic": { "name": "restic", "icon": "💾", "maxAgeDays": 7 }
   }
 }

@@ -1,0 +1,31 @@
+{
+  "name": "Crimson",
+  "version": "1.0",
+  "base": "dark",
+  "background": "stars",
+  "colors": {
+    "bg": "#0c0507",
+    "surface": "#1c0b10",
+    "surfaceLight": "#2a1118",
+    "edge": "#7a2330",
+    "seam": "#4a1c25",
+    "text": "#fbe9e6",
+    "textMuted": "#c79c98",
+    "title": "#ff5a52",
+    "action": "#ff6f61",
+    "actionText": "#1c0605",
+    "data": "#ff8f7a",
+    "track": "#40202a",
+    "good": "#7fd6a0",
+    "warning": "#ffc857",
+    "critical": "#ff4fa0"
+  },
+  "texts": {
+    "allGood": "All systems under control",
+    "services": "Systems",
+    "devices": "Outposts",
+    "server": "Reactor",
+    "storage": "Archives",
+    "backups": "Reserves"
+  }
+}

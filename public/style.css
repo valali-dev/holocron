@@ -6,13 +6,7 @@
 :root {
   color-scheme: dark;
   --bg: #060a17;
-  --bg-pattern:
-    radial-gradient(circle at 12% 18%, #cfe6ff 0 0.7px, transparent 1.2px),
-    radial-gradient(circle at 71% 9%, #8fb4dd 0 0.8px, transparent 1.3px),
-    radial-gradient(circle at 38% 62%, #ffe3b0 0 0.7px, transparent 1.2px),
-    radial-gradient(circle at 87% 74%, #cfe6ff 0 1px, transparent 1.5px),
-    radial-gradient(circle at 55% 91%, #6f90b8 0 0.7px, transparent 1.2px);
-  --bg-size: 340px 340px;
+  --pattern: #18233f;
   --surface: #0d1630;
   --surface-light: #132246;
   --edge: #6d5732;
@@ -33,10 +27,7 @@
 [data-theme='light'] {
   color-scheme: light;
   --bg: #d3d9dd;
-  --bg-pattern:
-    linear-gradient(90deg, #c6ced3 1px, transparent 1px),
-    linear-gradient(#c6ced3 1px, transparent 1px);
-  --bg-size: 160px 160px;
+  --pattern: #c6ced3;
   --surface: #f7f9fa;
   --surface-light: #ffffff;
   --edge: #8d999f;
@@ -63,7 +54,20 @@ body {
   color: var(--text);
   font: 400 16px/1.4 'Chakra Petch', system-ui, sans-serif;
 }
-html { min-height: 100%; background-color: var(--bg); background-image: var(--bg-pattern); background-size: var(--bg-size); }
+html { min-height: 100%; background-color: var(--bg); }
+[data-background='stars'] {
+  background-size: 340px 340px;
+  background-image:
+    radial-gradient(circle at 12% 18%, #cfe6ff 0 0.7px, transparent 1.2px),
+    radial-gradient(circle at 71% 9%, #8fb4dd 0 0.8px, transparent 1.3px),
+    radial-gradient(circle at 38% 62%, #ffe3b0 0 0.7px, transparent 1.2px),
+    radial-gradient(circle at 87% 74%, #cfe6ff 0 1px, transparent 1.5px),
+    radial-gradient(circle at 55% 91%, #6f90b8 0 0.7px, transparent 1.2px);
+}
+[data-background='panels'] {
+  background-size: 160px 160px;
+  background-image: linear-gradient(90deg, var(--pattern) 1px, transparent 1px), linear-gradient(var(--pattern) 1px, transparent 1px);
+}
 h1, h2, h3, p { margin: 0; }
 svg { width: 20px; height: 20px; flex: none; }
 :focus-visible { outline: 2px solid var(--data); outline-offset: 2px; }
@@ -161,7 +165,11 @@ h1 { font-size: 2rem; font-weight: 600; line-height: 1.1; color: var(--title); }
 #menu:not(:popover-open) { display: none; }
 #menu fieldset { margin: 0; padding: 0; border: 0; }
 #menu legend { padding: 0 0 6px; color: var(--text-muted); }
-#menu label { display: flex; align-items: center; gap: 10px; min-height: 40px; cursor: pointer; }
+#themes { max-height: 50dvh; overflow: auto; }
+.theme-row { display: flex; align-items: center; }
+.menu-actions { display: grid; gap: 8px; margin-top: 12px; }
+#theme-error { max-width: 240px; margin-top: 10px; }
+#menu label { flex: 1; min-width: 0; overflow-wrap: anywhere; display: flex; align-items: center; gap: 10px; min-height: 40px; cursor: pointer; }
 #menu input { width: 18px; height: 18px; margin: 0; accent-color: var(--action); }
 
 /* Notices */
@@ -189,6 +197,8 @@ section { margin-top: 32px; }
 .head { display: flex; align-items: center; gap: 12px; }
 .head > div { flex: 1; min-width: 0; }
 .head .detail { margin: 0; line-height: 1.25; }
+.entry > .detail { margin-top: 4px; }
+.entry > .status { margin-top: 12px; }
 .entry h3 { font-size: 1.1rem; font-weight: 600; line-height: 1.25; color: var(--text); overflow-wrap: anywhere; }
 .emblem {
   flex: none;
@@ -206,6 +216,9 @@ section { margin-top: 32px; }
 
 .status-row { display: flex; align-items: center; margin: 4px -8px -6px 0; }
 .status-row .status { flex: 1; min-width: 0; margin: 0; }
+
+.stats { margin-top: 12px; padding-top: 8px; border-top: 1px solid var(--seam); }
+.stats .detail { margin: 0; }
 
 /* Meters in segments, like the readout of an instrument */
 .meter { height: 10px; margin-top: 10px; background: var(--track); -webkit-mask: var(--segments); mask: var(--segments); --segments: repeating-linear-gradient(90deg, #000 0 5px, transparent 5px 7px); }
@@ -254,6 +267,9 @@ dialog { width: min(440px, calc(100vw - 24px)); max-height: none; padding: 0; co
 dialog::backdrop { background: rgb(3 6 14 / 0.7); }
 dialog h2 { font-size: 1.35rem; font-weight: 600; overflow-wrap: anywhere; }
 dialog form { display: grid; gap: 14px; max-height: calc(100dvh - 24px); padding: 24px; overflow: auto; }
+dialog.wide { width: min(860px, calc(100vw - 24px)); }
+.dialog-body { display: grid; gap: 16px; max-height: calc(100dvh - 24px); padding: 24px; overflow: auto; }
+.dialog-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 dialog label { display: grid; gap: 4px; color: var(--text-muted); }
 dialog input {
   width: 100%;
@@ -275,6 +291,23 @@ dialog input::placeholder { color: var(--text-muted); opacity: 0.8; }
 .buttons { display: flex; justify-content: flex-end; gap: 10px; margin-top: 4px; }
 .buttons .button { min-height: 42px; }
 
+/* History */
+.ranges { display: flex; flex-wrap: wrap; gap: 8px; }
+#charts { display: grid; gap: 20px; min-width: 0; transition: opacity 0.15s; }
+#charts[aria-busy='true'] { opacity: 0.5; }
+.chart { margin: 0; min-width: 0; }
+.chart figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 16px; margin-bottom: 4px; }
+.chart figcaption span { color: var(--text-muted); font-size: 0.9rem; font-variant-numeric: tabular-nums; }
+.chart figcaption strong { font-weight: 600; }
+.chart svg { display: block; width: 100%; height: auto; touch-action: pan-y; }
+.chart text { fill: var(--text-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.chart .grid-line { stroke: var(--track); stroke-width: 1; }
+.chart .area { fill: var(--data); opacity: 0.14; }
+.chart .line { fill: none; stroke: var(--data); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.chart .dot { fill: var(--data); }
+.chart .cursor { stroke: var(--text-muted); stroke-width: 1; }
+.chart .cursor-dot { fill: var(--data); stroke: var(--surface-light); stroke-width: 2; }
+
 @media (max-width: 600px) {
   body { padding: 16px 12px 32px; }
   h1 { font-size: 1.7rem; }
@@ -286,6 +319,11 @@ dialog input::placeholder { color: var(--text-muted); opacity: 0.8; }
   .card { padding: 14px; }
   .value, .value.status { font-size: 1.45rem; }
   .button { min-height: 40px; }
+  .dialog-body { padding: 18px 14px; }
+  .ranges { display: grid; grid-template-columns: repeat(4, auto); gap: 6px; }
+  .ranges .button { padding: 6px 4px; font-size: 0.88rem; }
+  .heading { gap: 8px; }
+  .heading .button { padding: 6px 10px; }
   .button.icon-only { width: 40px; }
 }
 @media (prefers-reduced-motion: reduce) { .meter > div { transition: none; } }

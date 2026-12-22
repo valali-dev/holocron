@@ -1,3 +1,11 @@
+import { texts } from './texts.js';
+import { fill } from './dom.js';
+
+export function ago(time) {
+  const seconds = Date.now() / 1000 - time;
+  return seconds < 60 ? texts.justNow : fill(texts.ago, { time: duration(seconds) });
+}
+
 export const percent = (n) => `${Math.round(n)}%`;
 
 export function bytes(n) {

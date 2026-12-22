@@ -18,14 +18,14 @@ services:
       - ./docker-compose.yml:/host/hdd-probe:ro
       # Names, icons and links. Changes there need no restart.
       - ./config:/app/config:ro
-      # The only place Holocron can write to: the devices added on the page.
+      # The only place Holocron can write to: devices, themes and the history.
       - ./data:/app/data
     # Apart from that it only reads and displays, so it gets no further rights.
     read_only: true
     cap_drop: [ALL]
     security_opt:
       - no-new-privileges:true
-    networks: [default, docker]
+    networks: [default, docker, ollama]
     depends_on: [docker-proxy]
 
   # The only container with access to Docker. It lets just two read-only
@@ -47,6 +47,45 @@ services:
     labels:
       holocron.hide: "true"
 
+  # Counts the pages of the wiki and checks the age of the backups. It can only
+  # read these folders, has no network and passes on nothing but numbers.
+  collector:
+    build: .
+    container_name: holocron-collector
+    command: ["node", "src/collector.js"]
+    restart: unless-stopped
+    init: true
+    network_mode: none
+    volumes:
+      - ./data/collected:/collected
+      # With create_host_path: false a wrong path is an error. Otherwise Docker
+      # would silently create an empty folder there.
+      - type: bind
+        source: ../own-wiki/mdwiki/data
+        target: /sources/wiki
+        read_only: true
+        bind: { create_host_path: false }
+      - type: bind
+        source: /mnt/data/vampire/backups
+        target: /sources/wiki-backups
+        read_only: true
+        bind: { create_host_path: false }
+      - type: bind
+        source: /mnt/data/shared/restic
+        target: /sources/restic
+        read_only: true
+        bind: { create_host_path: false }
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    labels:
+      holocron.hide: "true"
+
 networks:
   docker:
     internal: true
+  # The network of the stack in ~/stacks/llm, to ask Ollama for its models.
+  ollama:
+    external: true
+    name: llm_default

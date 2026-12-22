@@ -20,7 +20,11 @@ Update: `git pull`, then the same command again.
 | `src/host.js` | Reads CPU, memory, temperature, uptime, disks and RAID |
 | `src/containers.js` | Lists the containers and works out their CPU and memory use |
 | `src/config.js` | Applies `config/services.json` |
-| `src/devices.js` | Stores the devices added on the page |
+| `src/history.js` | Records one value per minute, keeps 30 days in `data/history.db` (SQLite) |
+| `src/collector.js` | Third container: counts wiki pages and looks at the backups, see below |
+| `src/backups.js` | Decides whether the backups are recent enough |
+| `src/ollama.js` | Asks Ollama for installed and loaded models |
+| `src/devices.js`, `src/themes.js`, `src/store.js` | Devices and themes added on the page |
 | `src/docker-proxy.js` | Second, tiny container: the only one with access to Docker, see below |
 | `public/` | The page. All visible texts are in `texts.js`, all colours at the top of `style.css` |
 | `config/services.json` | Names, icons and order of the services, see below |
@@ -41,6 +45,10 @@ the order in the file is the order on the page. Containers that are not in the f
 | `port` | Which port to open, if there are several (default: the lowest) |
 | `path` | Page to open, for example `admin` |
 | `url` | Full address instead of port and path |
+| `stats` | Extra numbers: `grimoire` (pages, files, last edit) or `ollama` (models) |
+
+`backups` sets the name, icon and allowed age (`maxAgeDays`) for `wiki` and `restic`. A single restic repository can have
+its own entry, for example `"restic/vampy": { "name": "Laptop", "maxAgeDays": 3 }`.
 
 ## Other devices
 
@@ -54,16 +62,32 @@ The small button on a service and the one next to "Server" copy the values as pl
 ## Themes
 
 Dark and light, chosen in the menu at the top right and remembered per device. Without a choice the page follows the
-device. All colours are variables at the top of `style.css`. Font: Chakra Petch (SIL Open Font License).
+device. Font: Chakra Petch (SIL Open Font License).
+
+Own themes are JSON files, uploaded in the same menu and stored in `data/themes.json`. "Download template" gives a file
+with all colours and texts of the current theme. `themes/crimson.json` is an example. Format:
+
+- `name` (the same name replaces the old theme), `version`, `base` (`dark` or `light`)
+- `background`: `stars`, `panels` or `plain`
+- `colors`: `#rrggbb`. What is missing comes from the base
+- `texts`: what is missing stays as it is. Keep the placeholders in `{ }`
+
+## History
+
+Every minute, also when nobody has the page open. One point in the chart is 1 minute (1 hour), 5 minutes (24 hours),
+30 minutes (7 days) or 2 hours (30 days). Values are written every 5 minutes and when Holocron stops.
 
 ## Rules
 
-- Holocron only reads and displays. The only thing it can write is its own list of devices.
+- Holocron only reads and displays. It can only write to its own `data` folder.
 - Access to the Docker socket means full control of the server. So the dashboard itself never gets it: `docker-proxy.js`
   has it and answers exactly two read-only questions (list of containers, usage of one container). Passwords from `.env`
   files, logs and all commands stay out of reach. It has no port to the outside.
 - "Not answering" means: the container runs, but its port did not react twice in a row. The browser asks, about every
   30 seconds, so it shows what the device in your hand can really reach.
+- The collector can read the wiki and the backup folders, so it has no network at all and passes on only numbers and
+  dates. It runs every 10 minutes. A backup counts by the date of its file, the content is not checked.
+- Bifrost has no numbers here: it only gives them out with the admin password.
 - CPU per service is the share of the whole server (100% = all cores busy), so it compares with the CPU card.
 - New containers show up by themselves. The label `holocron.hide: "true"` or the config file hides one.
 - No login, so it is only bound to the LAN and Tailscale addresses.
@@ -76,4 +100,5 @@ device. All colours are variables at the top of `style.css`. Font: Chakra Petch 
 - [x] Part 2: containers with status, uptime, CPU and memory
 - [x] Part 3: links, reachability check, own names/icons/hidden services by file, links to other devices
 - [x] Devices on the page, Open buttons, menu with dark and light theme
-- Later: own themes, history, values from the services themselves
+- [x] History, numbers from the services, backup status, own themes
+- Later: message to the phone when a RAID disk fails or a service crashes

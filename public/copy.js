@@ -1,9 +1,7 @@
 // Turns the values into plain text and puts it on the clipboard.
 import { texts } from './texts.js';
-import { $, fill } from './dom.js';
-import { percent, bytes, duration } from './format.js';
-
-const TOAST_MS = 2500;
+import { fill, toast } from './dom.js';
+import { percent, bytes, duration, ago } from './format.js';
 
 // One "Label: value" per line. Values that do not exist are left out.
 const lines = (title, entries) => [
@@ -11,16 +9,47 @@ const lines = (title, entries) => [
   ...entries.filter(([, value]) => value != null).map(([label, value]) => `${label}: ${value}`),
 ].join('\n');
 
-export function serviceText({ id, name, cpu, memory }, { url, text }) {
+// Numbers from the service itself, one text per line.
+export function statLines(stats) {
+  if (stats?.type === 'grimoire') {
+    return [
+      fill(texts.statPages, { n: stats.pages, files: stats.assets }),
+      stats.lastEdit && fill(texts.statLastEdit, { time: ago(stats.lastEdit) }),
+    ].filter(Boolean);
+  }
+  if (stats?.type === 'ollama') {
+    return [
+      ...(stats.loaded.length
+        ? stats.loaded.map((m) => fill(texts.statLoaded, { name: m.name, size: bytes(m.size) }))
+        : [texts.statNoneLoaded]),
+      fill(texts.statInstalled, { n: stats.installed, size: bytes(stats.installedSize) }),
+    ];
+  }
+  return [];
+}
+
+export function backupLines({ last, count, size }) {
+  return [
+    last && fill(texts.backupLast, { time: ago(last) }),
+    count && [
+      count === 1 ? texts.backupCountOne : fill(texts.backupCount, { n: count }),
+      size && fill(texts.backupSize, { size: bytes(size) }),
+    ].filter(Boolean).join(', '),
+  ].filter(Boolean);
+}
+
+export const backupState = ({ state, days }) => fill(texts.backupStates[state], { days });
+
+export function serviceText({ id, name, cpu, memory, stats }, { url, text }) {
   return lines(name === id ? name : `${name} (${id})`, [
     [texts.status, text],
     [texts.cpuUsage, cpu == null ? null : `${cpu.toFixed(1)}%`],
     [texts.memoryUsage, memory == null ? null : bytes(memory)],
     [texts.address, url],
-  ]);
+  ]).concat(statLines(stats).map((line) => `\n${line}`).join(''));
 }
 
-export function systemText({ hostname, cpu, memory, temperature, uptime, disks, raid }) {
+export function systemText({ hostname, cpu, memory, temperature, uptime, disks, raid }, backups) {
   const missing = texts.unavailable;
   return lines(hostname || texts.server, [
     [texts.cpuUsage, cpu ? percent(cpu.percent) : missing],
@@ -38,6 +67,7 @@ export function systemText({ hostname, cpu, memory, temperature, uptime, disks, 
       array.expected == null ? null : fill(texts.raidDisks, array),
       array.failed.length ? fill(texts.raidFailed, { disks: array.failed.join(', ') }) : null,
     ].filter(Boolean).join(', ')]) : [[texts.raid, raid ? texts.raidNone : missing]]),
+    ...(backups || []).map((b) => [`${texts.backups}, ${b.name}`, [backupState(b), ...backupLines(b)].join(', ')]),
   ]);
 }
 
@@ -59,8 +89,6 @@ function copyOldWay(text) {
   if (!done) throw new Error('The browser refused to copy');
 }
 
-let timer = null;
-
 export async function copyText(text) {
   let message = texts.copied;
   try {
@@ -70,7 +98,5 @@ export async function copyText(text) {
     console.error(err);
     message = texts.copyFailed;
   }
-  $('toast').textContent = message;
-  clearTimeout(timer);
-  timer = setTimeout(() => { $('toast').textContent = ''; }, TOAST_MS);
+  toast(message);
 }

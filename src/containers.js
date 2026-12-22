@@ -2,7 +2,6 @@
 import { cached } from './cached.js';
 
 const TIMEOUT_MS = 3000;
-const MAX_SAMPLE_AGE = 10000;
 const FIRST_SAMPLE_MS = 500;
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -52,7 +51,7 @@ export function publicPorts(ports = []) {
   return [...new Set(open.map((p) => p.PublicPort))].sort((a, b) => a - b);
 }
 
-export function createContainerReader(proxy) {
+export function createContainerReader(proxy, { maxSampleAge = 10000 } = {}) {
   let samples = new Map();
 
   async function get(path) {
@@ -74,7 +73,7 @@ export function createContainerReader(proxy) {
 
     let before = samples;
     let after = await sampleAll(running);
-    const usable = (id) => before.get(id) && Date.now() - before.get(id).at <= MAX_SAMPLE_AGE;
+    const usable = (id) => before.get(id) && Date.now() - before.get(id).at <= maxSampleAge;
     if (!running.every(usable)) {
       before = after;
       await sleep(FIRST_SAMPLE_MS);

@@ -25,9 +25,14 @@
   <div id="menu" popover>
     <fieldset>
       <legend data-text="theme"></legend>
-      <label><input type="radio" name="theme" value="dark"><span data-text="themeDark"></span></label>
-      <label><input type="radio" name="theme" value="light"><span data-text="themeLight"></span></label>
+      <div id="themes"></div>
     </fieldset>
+    <div class="menu-actions">
+      <button class="button" id="theme-upload" data-text="uploadTheme"></button>
+      <button class="button" id="theme-template" data-text="themeTemplate"></button>
+    </div>
+    <p class="form-error" id="theme-error" role="alert"></p>
+    <input type="file" id="theme-file" accept=".json,application/json" hidden>
   </div>
 
   <p class="notice" id="offline" role="status" hidden></p>
@@ -48,6 +53,7 @@
     <section>
       <div class="heading">
         <h2 data-text="server"></h2>
+        <button class="button" data-history="" data-label="historySystem"><svg aria-hidden="true"><use href="/icons.svg#history"/></svg><span data-text="history"></span></button>
         <button class="button" data-copy="" data-label="copySystem"><svg aria-hidden="true"><use href="/icons.svg#copy"/></svg><span data-text="copy"></span></button>
       </div>
       <div class="grid" id="server"></div>
@@ -55,6 +61,10 @@
     <section>
       <div class="heading"><h2 data-text="storage"></h2></div>
       <div class="grid" id="storage"></div>
+    </section>
+    <section>
+      <div class="heading"><h2 data-text="backups"></h2></div>
+      <div class="grid" id="backups"></div>
     </section>
   </main>
 
@@ -76,10 +86,21 @@
     </form>
   </dialog>
 
+  <dialog id="history-dialog" class="wide" aria-labelledby="history-title">
+    <div class="dialog-body">
+      <div class="dialog-head">
+        <h2 id="history-title"></h2>
+        <button type="button" class="button icon-only quiet" data-close data-label="close"><svg aria-hidden="true"><use href="/icons.svg#close"/></svg></button>
+      </div>
+      <div class="ranges" id="ranges" role="group" data-label="historyRange"></div>
+      <div id="charts"></div>
+    </div>
+  </dialog>
+
   <dialog id="delete-dialog" aria-labelledby="delete-title">
     <form>
       <h2 id="delete-title"></h2>
-      <p data-text="deleteHint"></p>
+      <p id="delete-hint"></p>
       <p class="form-error" role="alert"></p>
       <div class="buttons">
         <button type="button" class="button" data-close data-text="cancel"></button>

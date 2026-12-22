@@ -1,5 +1,9 @@
 node_modules/
 .env
-# The devices added on the page belong to the server, not to the repo.
+# Everything Holocron collects or that was added on the page belongs to the
+# server, not to the repo. The empty folders have to exist there, though.
 data/*
 !data/.gitkeep
+!data/collected/
+data/collected/*
+!data/collected/.gitkeep

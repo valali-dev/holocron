@@ -5,7 +5,6 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { cached } from './cached.js';
 
-const MAX_SAMPLE_AGE = 10000; // older CPU samples would average over too long
 const FIRST_SAMPLE_MS = 400;
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -105,7 +104,8 @@ async function readDisk({ id, probe }) {
   return { id, usage };
 }
 
-export function createHostReader({ proc = '/proc', sys = '/sys', hostnameFile, disks = [] }) {
+export function createHostReader({ proc = '/proc', sys = '/sys', hostnameFile, disks = [], maxSampleAge = 10000 }) {
+  // CPU use is the average since the last sample, unless that is too old.
   let lastCpu = null;
 
   const sampleCpu = async () => ({
@@ -115,7 +115,7 @@ export function createHostReader({ proc = '/proc', sys = '/sys', hostnameFile, d
 
   async function readCpu() {
     let before = lastCpu;
-    if (!before || Date.now() - before.at > MAX_SAMPLE_AGE) {
+    if (!before || Date.now() - before.at > maxSampleAge) {
       before = await sampleCpu();
       await sleep(FIRST_SAMPLE_MS);
     }

@@ -1,4 +1,4 @@
-// Every visible text lives here, so themes can replace them later.
+// Every visible text lives here. Themes can replace them, see the end.
 export const texts = {
   title: 'Holocron',
   server: 'Server',
@@ -25,6 +25,43 @@ export const texts = {
   cpuUsage: 'CPU usage',
   memoryUsage: 'Memory usage',
   address: 'Address',
+  ago: '{time} ago',
+  justNow: 'just now',
+  statPages: 'Pages: {n}, files: {files}',
+  statLastEdit: 'Last edit {time}',
+  statLoaded: '{name} loaded ({size})',
+  statNoneLoaded: 'No model loaded',
+  statInstalled: 'Installed models: {n} ({size})',
+  backups: 'Backups',
+  backupsUnavailable: 'The backups cannot be checked. The log of holocron-collector says why.',
+  backupLast: 'Last backup {time}',
+  backupCount: '{n} backups',
+  backupCountOne: '1 backup',
+  backupSize: 'newest {size}',
+  backupStates: {
+    ok: 'Up to date',
+    old: 'Older than {days} days',
+    none: 'No backup found',
+    empty: 'The newest backup is empty',
+    unreadable: 'Cannot be read',
+  },
+  history: 'History',
+  historyLabel: 'Show the history of {name}',
+  historySystem: 'Show the history of the server',
+  historyTitle: 'History of {name}',
+  historyRange: 'Time range',
+  historyRanges: { '1h': '1 hour', '24h': '24 hours', '7d': '7 days', '30d': '30 days' },
+  historySummary: 'Average {average}, peak {peak}',
+  historyPoint: '{time}: {value}',
+  historyPeak: ', peak {peak}',
+  historyNone: 'No values for this time yet. Holocron records one every minute.',
+  historyGaps: 'Gaps: nothing was recorded, for example because the server was off.',
+  close: 'Close',
+  uploadTheme: 'Upload theme',
+  themeTemplate: 'Download template',
+  themeNotJson: '{file} is not a valid theme file (.json).',
+  themeSaved: 'Theme {name} in use',
+  themeDeleteHint: 'It is removed from the server for all devices.',
   amount: '{used} of {total} ({percent})',
   diskAmount: '{used} of {total} ({percent}), {free} free',
   open: 'Open',
@@ -91,3 +128,21 @@ export const texts = {
   offline: 'No connection to the server. These values are from {time}.',
   offlineEmpty: 'No connection to the server.',
 };
+
+// Themes use flat names, for example "containerStates.running".
+export function flatten(object, prefix = '') {
+  return Object.entries(object).flatMap(([key, value]) => (typeof value === 'string'
+    ? [[prefix + key, value]]
+    : flatten(value, `${prefix}${key}.`)));
+}
+
+const defaults = flatten(texts);
+
+export function replaceTexts(own) {
+  for (const [name, original] of defaults) {
+    const [group, key] = name.split('.');
+    const value = Object.hasOwn(own, name) ? own[name] : original;
+    if (key) texts[group][key] = value;
+    else texts[group] = value;
+  }
+}

@@ -4,13 +4,20 @@ import path from 'node:path';
 import { createHostReader } from './host.js';
 import { createContainerReader } from './containers.js';
 import { readConfig, applyConfig } from './config.js';
-import { createDeviceStore, InputError } from './devices.js';
+import { InputError } from './store.js';
+import { createDeviceStore } from './devices.js';
+import { createThemeStore } from './themes.js';
+import { createHistory, startRecording, RANGES } from './history.js';
+import { readCollected, judgeBackups } from './backups.js';
+import { createOllamaReader } from './ollama.js';
 
 const PORT = Number(process.env.PORT) || 3000;
 const ROOT = path.join(import.meta.dirname, '..');
 const PUBLIC = path.join(ROOT, 'public');
 const CONFIG = path.join(ROOT, 'config/services.json');
-const MAX_BODY = 10000;
+const DATA = process.env.DATA_DIR || path.join(ROOT, 'data');
+const DOCKER_PROXY = process.env.DOCKER_PROXY || 'http://docker-proxy:2375';
+const MAX_BODY = 200000;
 
 // Only these files are ever served.
 const JS = 'text/javascript; charset=utf-8';
@@ -24,6 +31,9 @@ const FILES = {
   '/format.js': ['format.js', JS],
   '/dom.js': ['dom.js', JS],
   '/devices.js': ['devices.js', JS],
+  '/themes.js': ['themes.js', JS],
+  '/history.js': ['history.js', JS],
+  '/dialogs.js': ['dialogs.js', JS],
   '/texts.js': ['texts.js', JS],
   '/favicon.svg': ['favicon.svg', SVG],
   '/icons.svg': ['icons.svg', SVG],
@@ -40,22 +50,50 @@ const HEADERS = {
   'Referrer-Policy': 'no-referrer',
 };
 
-const readHost = createHostReader({
+const HOST = {
   hostnameFile: '/host/hostname',
   disks: [
     { id: 'ssd', probe: '/host/hostname' },
     { id: 'hdd', probe: '/host/hdd-probe' },
   ],
-});
-const readContainers = createContainerReader(process.env.DOCKER_PROXY || 'http://docker-proxy:2375');
-const devices = createDeviceStore(path.join(process.env.DATA_DIR || path.join(ROOT, 'data'), 'devices.json'));
+};
+const readHost = createHostReader(HOST);
+const readContainers = createContainerReader(DOCKER_PROXY);
+const readOllama = createOllamaReader(process.env.OLLAMA_URL || 'http://ollama:11434');
+const devices = createDeviceStore(path.join(DATA, 'devices.json'));
+const themes = createThemeStore(path.join(DATA, 'themes.json'));
+
+// Without a history everything else must still work.
+let history = null;
+try {
+  history = createHistory(path.join(DATA, 'history.db'));
+  // Own readers, so every value is the average of the whole minute.
+  const minute = { maxSampleAge: 90000 };
+  startRecording(history, createHostReader({ ...HOST, ...minute }), createContainerReader(DOCKER_PROXY, minute));
+} catch (err) {
+  console.error('There will be no history:', err.message);
+}
+
+// Numbers from the services themselves, chosen with "stats" in the config.
+async function addStats(services, report) {
+  const readers = {
+    ollama: () => readOllama().catch(() => null),
+    grimoire: () => report?.wiki && { type: 'grimoire', ...report.wiki },
+  };
+  return Promise.all(services.map(async ({ stats, ...service }) => ({
+    ...service,
+    stats: service.state === 'running' && Object.hasOwn(readers, stats) ? await readers[stats]() : null,
+  })));
+}
 
 let dockerDown = false;
 
 async function readStatus() {
-  const [host, config, containers, deviceList] = await Promise.all([
+  const now = Date.now() / 1000;
+  const [host, config, report, containers, deviceList] = await Promise.all([
     readHost(),
     readConfig(CONFIG),
+    readCollected(path.join(DATA, 'collected/status.json'), now),
     // Without Docker the server values must still be shown.
     readContainers().then((list) => {
       dockerDown = false;
@@ -72,7 +110,8 @@ async function readStatus() {
   ]);
   return {
     host,
-    services: containers && applyConfig(containers, config.services),
+    services: containers && await addStats(applyConfig(containers, config.services), report),
+    backups: judgeBackups(report, config.backups, now),
     devices: deviceList,
     configError: config.error,
   };
@@ -96,13 +135,21 @@ function isOwnPage(req) {
   return URL.canParse(req.headers.origin || '') && new URL(req.headers.origin).host === req.headers.host;
 }
 
-async function changeDevices(req, url) {
+async function change(req, url) {
   if (!isOwnPage(req)) throw new InputError('Not allowed.', 403);
-  const id = url.match(/^\/api\/devices\/([\w-]+)$/)?.[1];
-  if (req.method === 'POST' && url === '/api/devices') return devices.add(await readJson(req));
-  if (req.method === 'PUT' && id) return devices.update(id, await readJson(req));
-  if (req.method === 'DELETE' && id) return devices.remove(id);
+  const [, kind, id] = url.match(/^\/api\/(devices|themes)(?:\/([\w-]+))?$/) || [];
+  const store = { devices, themes }[kind];
+  if (store && !id && req.method === 'POST') return store.add(await readJson(req));
+  if (store?.update && id && req.method === 'PUT') return store.update(id, await readJson(req));
+  if (store && id && req.method === 'DELETE') return store.remove(id);
   throw new InputError('Not found.', 404);
+}
+
+function readHistory(query) {
+  const range = query.get('range');
+  if (!Object.hasOwn(RANGES, range)) throw new InputError('Unknown range.');
+  if (!history) throw new InputError('The history is not available. The log of Holocron says why.', 503);
+  return history.read(query.get('service') || '', range, Date.now() / 1000);
 }
 
 async function handle(req, res) {
@@ -113,13 +160,13 @@ async function handle(req, res) {
   const sendJson = (status, value) => send(status, 'application/json', JSON.stringify(value), 'no-store');
   const url = req.url.split('?')[0];
 
-  if (req.method !== 'GET' && req.method !== 'HEAD') {
-    try {
-      return sendJson(200, await changeDevices(req, url));
-    } catch (err) {
-      if (!(err instanceof InputError)) throw err;
-      return sendJson(err.status, { error: err.message });
-    }
+  try {
+    if (req.method !== 'GET' && req.method !== 'HEAD') return sendJson(200, await change(req, url));
+    if (url === '/api/history') return sendJson(200, readHistory(new URLSearchParams(req.url.split('?')[1])));
+    if (url === '/api/themes') return sendJson(200, await themes.list());
+  } catch (err) {
+    if (!(err instanceof InputError)) throw err;
+    return sendJson(err.status, { error: err.message });
   }
   if (url === '/api/status') return sendJson(200, await readStatus());
   if (Object.hasOwn(FILES, url)) {
@@ -141,6 +188,12 @@ server.listen(PORT, () => console.log(`Holocron is running on port ${PORT}`));
 
 for (const signal of ['SIGTERM', 'SIGINT']) {
   process.on(signal, () => {
+    // The last minutes are still in memory.
+    try {
+      history?.close();
+    } catch (err) {
+      console.error('Cannot save the history:', err.message);
+    }
     server.close(() => process.exit(0));
     server.closeAllConnections();
   });

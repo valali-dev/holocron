@@ -9,13 +9,30 @@ export function el(tag, className, text) {
   return node;
 }
 
-export function icon(name) {
-  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
-  svg.setAttribute('aria-hidden', 'true');
-  use.setAttribute('href', `/icons.svg#${name}`);
-  svg.append(use);
-  return svg;
+export function svg(tag, attributes = {}, ...children) {
+  const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, value);
+  node.append(...children);
+  return node;
+}
+
+export const icon = (name) => svg('svg', { 'aria-hidden': 'true' }, svg('use', { href: `/icons.svg#${name}` }));
+
+export function iconButton(name, label) {
+  const node = el('button', 'button icon-only quiet');
+  node.type = 'button';
+  node.title = label;
+  node.setAttribute('aria-label', label);
+  node.append(icon(name));
+  return node;
+}
+
+let toastTimer = null;
+
+export function toast(message) {
+  $('toast').textContent = message;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { $('toast').textContent = ''; }, 2500);
 }
 
 // Changes only what is different. Replacing the cards on every refresh would

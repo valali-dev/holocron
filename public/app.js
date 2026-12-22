@@ -1,8 +1,10 @@
-import { texts } from './texts.js';
-import { $, fill, el, icon, patch } from './dom.js';
+import { texts, replaceTexts } from './texts.js';
+import { $, fill, el, icon, iconButton, patch } from './dom.js';
 import { percent, bytes, duration } from './format.js';
-import { copyText, serviceText, systemText } from './copy.js';
+import { copyText, serviceText, systemText, statLines, backupLines, backupState } from './copy.js';
 import { setDevices, onDevicesChanged } from './devices.js';
+import { showHistory } from './history.js';
+import { onThemeChanged, renderThemes } from './themes.js';
 
 const REFRESH_MS = 3000;
 const TIMEOUT_MS = 8000;
@@ -149,12 +151,9 @@ function deviceCard(device) {
   const node = entryCard(device, device.url);
   const row = el('div', 'device-row');
   const button = (action, label) => {
-    const b = el('button', 'button icon-only quiet');
+    const b = iconButton(action, fill(label, device));
     b.dataset.action = action;
     b.dataset.id = device.id;
-    b.setAttribute('aria-label', fill(label, device));
-    b.title = fill(label, device);
-    b.append(icon(action));
     return b;
   };
   row.append(
@@ -229,12 +228,11 @@ function serviceCard(service, totalMemory) {
   if (url) check(url);
   const node = entryCard(service, service.link ? url : null);
   const row = el('div', 'status-row');
-  const copy = el('button', 'button icon-only quiet');
+  const past = iconButton('history', fill(texts.historyLabel, { name }));
+  past.dataset.history = id;
+  const copy = iconButton('copy', fill(texts.copyLabel, { name }));
   copy.dataset.copy = id;
-  copy.title = fill(texts.copyLabel, { name });
-  copy.setAttribute('aria-label', copy.title);
-  copy.append(icon('copy'));
-  row.append(status(SERVICE_LEVELS[state], text), copy);
+  row.append(status(SERVICE_LEVELS[state], text), past, copy);
   node.append(row);
   if (isUp(service)) {
     const usage = el('div', 'usage');
@@ -247,7 +245,28 @@ function serviceCard(service, totalMemory) {
     add(texts.memory, memory == null ? null : bytes(memory), totalMemory ? (memory / totalMemory) * 100 : 0);
     node.append(usage);
   }
+  const lines = statLines(service.stats);
+  if (lines.length) {
+    const stats = el('div', 'stats');
+    stats.append(...lines.map((line) => el('p', 'detail', line)));
+    node.append(stats);
+  }
   return node;
+}
+
+const BACKUP_LEVELS = { ok: 'good', old: 'warning', none: 'critical', empty: 'critical', unreadable: 'warning' };
+
+function backupCard(backup) {
+  const node = entryCard(backup);
+  node.append(
+    status(BACKUP_LEVELS[backup.state], backupState(backup)),
+    ...backupLines(backup).map((line) => el('p', 'detail', line)),
+  );
+  return node;
+}
+
+function renderBackups(backups) {
+  patch($('backups'), backups ? backups.map(backupCard) : [status('warning', texts.backupsUnavailable)]);
 }
 
 function renderServices(services, totalMemory) {
@@ -267,7 +286,7 @@ function renderServices(services, totalMemory) {
   patch($('services'), services.map((s) => serviceCard(s, totalMemory)));
 }
 
-function render({ host, services, devices, configError }) {
+function render({ host, services, devices, backups, configError }) {
   $('config-error').textContent = configError ? fill(texts.configError, { error: configError }) : '';
   $('config-error').hidden = !configError;
   renderServices(services, host.memory?.total);
@@ -277,6 +296,7 @@ function render({ host, services, devices, configError }) {
     cpuCard(host.cpu), memoryCard(host.memory), temperatureCard(host.temperature), uptimeCard(host.uptime),
   ]);
   patch($('storage'), [...host.disks.map(diskCard), ...raidCards(host.raid)]);
+  renderBackups(backups);
   renderSummary();
 }
 
@@ -319,24 +339,33 @@ async function refresh() {
   }
 }
 
-for (const node of document.querySelectorAll('[data-text]')) node.textContent = texts[node.dataset.text];
-for (const node of document.querySelectorAll('[data-label]')) {
-  node.setAttribute('aria-label', texts[node.dataset.label]);
+// The texts of the page itself. The cards get theirs when they are drawn.
+function applyTexts() {
+  replaceTexts(window.holocronTheme.texts());
+  for (const node of document.querySelectorAll('[data-text]')) node.textContent = texts[node.dataset.text];
+  for (const node of document.querySelectorAll('[data-label]')) {
+    node.setAttribute('aria-label', texts[node.dataset.label]);
+  }
+  document.title = texts.title;
+  renderThemes();
+  if (latest) render(latest);
 }
-document.title = texts.title;
 
-for (const input of document.querySelectorAll('input[name=theme]')) {
-  input.checked = input.value === window.holocronTheme.current();
-  input.addEventListener('change', () => window.holocronTheme.set(input.value));
-}
-
+applyTexts();
+onThemeChanged(applyTexts);
 onDevicesChanged(refresh);
+
+document.addEventListener('click', (event) => {
+  const id = event.target.closest('[data-history]')?.dataset.history;
+  if (id === '') showHistory('', latest?.host.hostname || texts.server);
+  else if (id) showHistory(id, latest?.services?.find((s) => s.id === id)?.name || id);
+});
 
 document.addEventListener('click', (event) => {
   const id = event.target.closest('[data-copy]')?.dataset.copy;
   if (id == null || !latest) return;
   if (id === '') {
-    copyText(systemText(latest.host));
+    copyText(systemText(latest.host, latest.backups));
     return;
   }
   const service = latest.services?.find((s) => s.id === id);
