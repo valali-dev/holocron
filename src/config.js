@@ -3,29 +3,16 @@ import fs from 'node:fs/promises';
 
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 
-function webAddress(url, where) {
-  if (!/^https?:\/\//i.test(url) || !URL.canParse(url)) {
-    throw new Error(`${where}: "url" must start with http:// or https://`);
-  }
-  return url;
-}
-
 export function parseConfig(text) {
-  const { services = {}, links = [] } = JSON.parse(text);
+  const { services = {} } = JSON.parse(text);
   if (!isObject(services)) throw new Error('"services" must be written in { }');
-  if (!Array.isArray(links)) throw new Error('"links" must be written in [ ]');
   for (const [id, entry] of Object.entries(services)) {
     if (!isObject(entry)) throw new Error(`${id}: must be written in { }`);
-    if (entry.url != null) webAddress(entry.url, id);
+    if (entry.url != null && !(/^https?:\/\//i.test(entry.url) && URL.canParse(entry.url))) {
+      throw new Error(`${id}: "url" must start with http:// or https://`);
+    }
   }
-  return {
-    services,
-    links: links.map((link, i) => {
-      if (!isObject(link) || !link.name) throw new Error(`Link ${i + 1}: "name" is missing`);
-      const { name, icon, description } = link;
-      return { name, icon, description, url: webAddress(link.url, name) };
-    }),
-  };
+  return { services };
 }
 
 // The file is read again every time, so changes need no restart. With a
@@ -34,7 +21,7 @@ export async function readConfig(file) {
   try {
     return { ...parseConfig(await fs.readFile(file, 'utf8')), error: null };
   } catch (err) {
-    return { services: {}, links: [], error: err.code === 'ENOENT' ? null : err.message };
+    return { services: {}, error: err.code === 'ENOENT' ? null : err.message };
   }
 }
 

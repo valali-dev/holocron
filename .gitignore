@@ -1,2 +1,5 @@
 node_modules/
 .env
+# The devices added on the page belong to the server, not to the repo.
+data/*
+!data/.gitkeep

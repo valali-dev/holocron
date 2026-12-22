@@ -16,13 +16,14 @@ Update: `git pull`, then the same command again.
 
 | Path | Purpose |
 |---|---|
-| `src/server.js` | Web server: serves the page and `/api/status` |
+| `src/server.js` | Web server: serves the page, `/api/status` and `/api/devices` |
 | `src/host.js` | Reads CPU, memory, temperature, uptime, disks and RAID |
 | `src/containers.js` | Lists the containers and works out their CPU and memory use |
 | `src/config.js` | Applies `config/services.json` |
+| `src/devices.js` | Stores the devices added on the page |
 | `src/docker-proxy.js` | Second, tiny container: the only one with access to Docker, see below |
 | `public/` | The page. All visible texts are in `texts.js`, all colours at the top of `style.css` |
-| `config/services.json` | Names, icons, order and links, see below |
+| `config/services.json` | Names, icons and order of the services, see below |
 | `test/` | Tests, run with `npm test` (Node 22 or newer, no packages needed) |
 
 ## config/services.json
@@ -36,20 +37,24 @@ the order in the file is the order on the page. Containers that are not in the f
 |---|---|
 | `name`, `icon`, `description` | What the card shows. `icon` is an emoji; without one the first letter is used |
 | `hide` | `true` hides the container |
-| `link` | `false` for services without a web page: the card cannot be clicked, but is still checked |
+| `link` | `false` for services without a web page: no Open button, but it is still checked |
 | `port` | Which port to open, if there are several (default: the lowest) |
 | `path` | Page to open, for example `admin` |
 | `url` | Full address instead of port and path |
 
-`links` are plain links to other devices, without status:
+## Other devices
 
-    "links": [
-      { "name": "Router", "icon": "🌐", "url": "http://ADDRESS", "description": "Optional" }
-    ]
+Added, edited and deleted on the page itself. They are stored on the server in `data/devices.json`, which is not part of
+the repo. Everyone who can open the page can change them, because there is no login.
+
+## Themes
+
+Dark and light, chosen in the menu at the top right and remembered per device. Without a choice the page follows the
+device. All colours are variables at the top of `style.css`. Font: Chakra Petch (SIL Open Font License).
 
 ## Rules
 
-- Holocron only reads and displays. It cannot change anything on the server.
+- Holocron only reads and displays. The only thing it can write is its own list of devices.
 - Access to the Docker socket means full control of the server. So the dashboard itself never gets it: `docker-proxy.js`
   has it and answers exactly two read-only questions (list of containers, usage of one container). Passwords from `.env`
   files, logs and all commands stay out of reach. It has no port to the outside.
@@ -66,4 +71,5 @@ the order in the file is the order on the page. Containers that are not in the f
 - [x] Part 1: server values
 - [x] Part 2: containers with status, uptime, CPU and memory
 - [x] Part 3: links, reachability check, own names/icons/hidden services by file, links to other devices
-- Later: themes, history, values from the services themselves
+- [x] Devices on the page, Open buttons, menu with dark and light theme
+- Later: own themes, history, values from the services themselves

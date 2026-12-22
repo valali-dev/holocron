@@ -19,12 +19,11 @@ test('config changes names, order and hides services; new ones still appear', ()
 test('mistakes in the file are reported', () => {
   assert.throws(() => parseConfig('{ "services": {}, }'));
   assert.throws(() => parseConfig('{"services": []}'), /services/);
-  assert.throws(() => parseConfig('{"links": [{"name": "X", "url": "javascript:alert(1)"}]}'), /X: "url"/);
-  assert.throws(() => parseConfig('{"links": [{"url": "http://a"}]}'), /name/);
+  assert.throws(() => parseConfig('{"services": {"x": {"url": "javascript:alert(1)"}}}'), /x: "url"/);
 });
 
 test('missing file is fine, the shipped file is valid', async () => {
-  assert.deepEqual(await readConfig('/does/not/exist'), { services: {}, links: [], error: null });
+  assert.deepEqual(await readConfig('/does/not/exist'), { services: {}, error: null });
   parseConfig(await fs.readFile(new URL('../config/services.json', import.meta.url), 'utf8'));
 });
 

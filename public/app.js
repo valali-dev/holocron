@@ -1,4 +1,6 @@
 import { texts } from './texts.js';
+import { $, fill, el, icon, patch } from './dom.js';
+import { setDevices, onDevicesChanged } from './devices.js';
 
 const REFRESH_MS = 3000;
 const TIMEOUT_MS = 8000;
@@ -6,38 +8,7 @@ const CHECK_MS = 30000;
 const CHECK_TIMEOUT_MS = 5000;
 const ICONS = { good: '✓', warning: '!', critical: '✕', off: '–' };
 
-const $ = (id) => document.getElementById(id);
-const fill = (text, values) => text.replace(/\{(\w+)\}/g, (_, key) => values[key]);
 const percent = (n) => `${Math.round(n)}%`;
-
-function el(tag, className, text) {
-  const node = document.createElement(tag);
-  if (className) node.className = className;
-  if (text != null) node.textContent = text;
-  return node;
-}
-
-// Changes only what is different. Replacing the cards on every refresh would
-// swallow a click that happens at that moment and lose the keyboard focus.
-function patch(parent, next) {
-  next.forEach((node, i) => {
-    const old = parent.childNodes[i];
-    if (!old) parent.append(node);
-    else if (old.nodeName !== node.nodeName) old.replaceWith(node);
-    else if (old.nodeType === Node.TEXT_NODE) {
-      if (old.data !== node.data) old.data = node.data;
-    } else {
-      for (const { name } of [...old.attributes]) if (!node.hasAttribute(name)) old.removeAttribute(name);
-      for (const { name, value } of node.attributes) {
-        // The security policy of the page forbids style as a plain attribute.
-        if (name === 'style') old.style.cssText = value;
-        else if (old.getAttribute(name) !== value) old.setAttribute(name, value);
-      }
-      patch(old, [...node.childNodes]);
-    }
-  });
-  while (parent.childNodes.length > next.length) parent.lastChild.remove();
-}
 
 function bytes(n) {
   const units = ['B', 'KB', 'MB', 'GB', 'TB', 'PB'];
@@ -167,18 +138,67 @@ const SERVICE_LEVELS = {
   restarting: 'critical', stopped: 'off', crashed: 'critical', created: 'off',
 };
 
-function linkCard({ name, icon, description }, href, className) {
-  const node = el(href ? 'a' : 'div', `card ${className}`);
-  if (href) node.href = href;
+function openButton(name, href) {
+  const node = el('a', 'button');
+  node.href = href;
+  node.target = '_blank';
+  node.rel = 'noopener';
+  node.setAttribute('aria-label', fill(texts.openLabel, { name }));
+  node.append(el('span', '', texts.open), icon('open'));
+  return node;
+}
+
+function entryCard({ name, icon: emoji, description }, href) {
+  const node = el('div', 'card entry');
   const head = el('div', 'head');
-  const box = el('span', 'icon', icon || name[0].toUpperCase());
+  const box = el('span', 'emblem', emoji || [...name][0].toUpperCase());
   box.setAttribute('aria-hidden', 'true');
   const title = el('div');
   title.append(el('h3', '', name));
   if (description) title.append(el('p', 'detail', description));
   head.append(box, title);
+  if (href) head.append(openButton(name, href));
   node.append(head);
   return node;
+}
+
+function deviceCard(device) {
+  const node = entryCard(device, device.url);
+  const row = el('div', 'device-row');
+  const button = (action, label) => {
+    const b = el('button', 'button icon-only quiet');
+    b.dataset.action = action;
+    b.dataset.id = device.id;
+    b.setAttribute('aria-label', fill(label, device));
+    b.title = fill(label, device);
+    b.append(icon(action));
+    return b;
+  };
+  row.append(
+    el('span', 'detail', device.url.replace(/^http:\/\//, '').replace(/\/$/, '')),
+    button('edit', texts.editLabel), button('delete', texts.deleteLabel),
+  );
+  node.append(row);
+  return node;
+}
+
+function renderDevices(devices) {
+  setDevices(devices || []);
+  patch($('devices'), devices?.length
+    ? devices.map(deviceCard)
+    : [devices ? el('p', 'detail', texts.devicesNone) : status('warning', texts.devicesUnavailable)]);
+}
+
+// The cube at the top sums up what the cards below report.
+function renderSummary() {
+  const affected = (level) => new Set([...document.querySelectorAll(`#content .${level}`)]
+    .map((node) => node.closest('.card') || node)).size;
+  const problems = affected('critical');
+  const warnings = affected('warning');
+  $('core').className = `core ${problems ? 'alarm' : warnings ? 'caution' : ''}`;
+  $('summary').textContent = problems ? (problems === 1 ? texts.oneProblem : fill(texts.problems, { n: problems }))
+    : warnings ? (warnings === 1 ? texts.oneWarning : fill(texts.warnings, { n: warnings }))
+      : texts.allGood;
 }
 
 // The services use the same host name as this page, so the links work
@@ -215,11 +235,11 @@ function serviceCard(service, totalMemory) {
     check(url);
     if (state === 'running' && checks.get(url).failures >= 2) state = 'silent';
   }
-  const node = linkCard(service, service.link ? url : null, 'service');
+  const node = entryCard(service, service.link ? url : null);
   const time = since && (exitCode == null
     ? fill(texts.up, { time: since })
     : fill(texts.exitedAgo, { code: exitCode, time: since }));
-  node.append(status(SERVICE_LEVELS[state], [texts.containerStates[state], time].filter(Boolean).join(' · ')));
+  node.append(status(SERVICE_LEVELS[state], [texts.containerStates[state], time].filter(Boolean).join(', ')));
   if (isUp) {
     const usage = el('div', 'usage');
     const add = (label, value, p) => {
@@ -251,26 +271,31 @@ function renderServices(services, totalMemory) {
   patch($('services'), services.map((s) => serviceCard(s, totalMemory)));
 }
 
-function render({ host, services, links, configError }) {
+function render({ host, services, devices, configError }) {
   $('config-error').textContent = configError ? fill(texts.configError, { error: configError }) : '';
   $('config-error').hidden = !configError;
   renderServices(services, host.memory?.total);
-  $('links-section').hidden = !links.length;
-  patch($('links'), links.map((link) => linkCard(link, link.url, 'service')));
+  renderDevices(devices);
   $('hostname').textContent = host.hostname || '';
   patch($('server'), [
     cpuCard(host.cpu), memoryCard(host.memory), temperatureCard(host.temperature), uptimeCard(host.uptime),
   ]);
   patch($('storage'), [...host.disks.map(diskCard), ...raidCards(host.raid)]);
+  renderSummary();
 }
 
 let lastUpdate = null;
 let timer = null;
 let running = false;
+let again = false;
 
 async function refresh() {
-  if (running) return;
+  if (running) {
+    again = true;
+    return;
+  }
   running = true;
+  again = false;
   clearTimeout(timer);
   try {
     const res = await fetch('/api/status', { signal: AbortSignal.timeout(TIMEOUT_MS) });
@@ -286,16 +311,28 @@ async function refresh() {
       ? fill(texts.offline, { time: lastUpdate.toLocaleTimeString('en-GB') })
       : texts.offlineEmpty;
     $('offline').hidden = false;
-    $('content').classList.toggle('stale', true);
+    $('content').classList.add('stale');
+    $('core').className = 'core off';
+    $('summary').textContent = '';
   } finally {
     running = false;
     // A tab in the background asks for nothing.
-    if (!document.hidden) timer = setTimeout(refresh, REFRESH_MS);
+    if (!document.hidden) timer = setTimeout(refresh, again ? 0 : REFRESH_MS);
   }
 }
 
 for (const node of document.querySelectorAll('[data-text]')) node.textContent = texts[node.dataset.text];
+for (const node of document.querySelectorAll('[data-label]')) {
+  node.setAttribute('aria-label', texts[node.dataset.label]);
+}
 document.title = texts.title;
+
+for (const input of document.querySelectorAll('input[name=theme]')) {
+  input.checked = input.value === window.holocronTheme.current();
+  input.addEventListener('change', () => window.holocronTheme.set(input.value));
+}
+
+onDevicesChanged(refresh);
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) clearTimeout(timer);
   else refresh();

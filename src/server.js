@@ -4,19 +4,32 @@ import path from 'node:path';
 import { createHostReader } from './host.js';
 import { createContainerReader } from './containers.js';
 import { readConfig, applyConfig } from './config.js';
+import { createDeviceStore, InputError } from './devices.js';
 
 const PORT = Number(process.env.PORT) || 3000;
-const CONFIG = path.join(import.meta.dirname, '../config/services.json');
-const PUBLIC = path.join(import.meta.dirname, '../public');
+const ROOT = path.join(import.meta.dirname, '..');
+const PUBLIC = path.join(ROOT, 'public');
+const CONFIG = path.join(ROOT, 'config/services.json');
+const MAX_BODY = 10000;
 
 // Only these files are ever served.
+const JS = 'text/javascript; charset=utf-8';
+const SVG = 'image/svg+xml';
 const FILES = {
   '/': ['index.html', 'text/html; charset=utf-8'],
   '/style.css': ['style.css', 'text/css; charset=utf-8'],
-  '/app.js': ['app.js', 'text/javascript; charset=utf-8'],
-  '/texts.js': ['texts.js', 'text/javascript; charset=utf-8'],
-  '/favicon.svg': ['favicon.svg', 'image/svg+xml'],
+  '/theme.js': ['theme.js', JS],
+  '/app.js': ['app.js', JS],
+  '/dom.js': ['dom.js', JS],
+  '/devices.js': ['devices.js', JS],
+  '/texts.js': ['texts.js', JS],
+  '/favicon.svg': ['favicon.svg', SVG],
+  '/icons.svg': ['icons.svg', SVG],
 };
+for (const weight of [400, 500, 600]) {
+  const file = `fonts/chakra-petch-${weight}.woff2`;
+  FILES[`/${file}`] = [file, 'font/woff2', 'public, max-age=31536000, immutable'];
+}
 
 const HEADERS = {
   // connect-src: the page itself checks whether the services answer.
@@ -32,13 +45,13 @@ const readHost = createHostReader({
     { id: 'hdd', probe: '/host/hdd-probe' },
   ],
 });
-
 const readContainers = createContainerReader(process.env.DOCKER_PROXY || 'http://docker-proxy:2375');
+const devices = createDeviceStore(path.join(process.env.DATA_DIR || path.join(ROOT, 'data'), 'devices.json'));
 
 let dockerDown = false;
 
 async function readStatus() {
-  const [host, config, containers] = await Promise.all([
+  const [host, config, containers, deviceList] = await Promise.all([
     readHost(),
     readConfig(CONFIG),
     // Without Docker the server values must still be shown.
@@ -50,34 +63,66 @@ async function readStatus() {
       dockerDown = true;
       return null;
     }),
+    devices.list().catch((err) => {
+      console.error('Cannot read devices:', err.message);
+      return null;
+    }),
   ]);
   return {
     host,
     services: containers && applyConfig(containers, config.services),
-    links: config.links,
+    devices: deviceList,
     configError: config.error,
   };
 }
 
-const API = {
-  '/api/status': readStatus,
-};
+async function readJson(req) {
+  let body = '';
+  for await (const chunk of req.setEncoding('utf8')) {
+    body += chunk;
+    if (body.length > MAX_BODY) throw new InputError('Too much data.', 413);
+  }
+  try {
+    return JSON.parse(body);
+  } catch {
+    throw new InputError('Invalid data.');
+  }
+}
+
+// Other websites open in the same browser must not change anything here.
+function isOwnPage(req) {
+  return URL.canParse(req.headers.origin || '') && new URL(req.headers.origin).host === req.headers.host;
+}
+
+async function changeDevices(req, url) {
+  if (!isOwnPage(req)) throw new InputError('Not allowed.', 403);
+  const id = url.match(/^\/api\/devices\/([\w-]+)$/)?.[1];
+  if (req.method === 'POST' && url === '/api/devices') return devices.add(await readJson(req));
+  if (req.method === 'PUT' && id) return devices.update(id, await readJson(req));
+  if (req.method === 'DELETE' && id) return devices.remove(id);
+  throw new InputError('Not found.', 404);
+}
 
 async function handle(req, res) {
   const send = (status, type, body, cache = 'no-cache') => {
     res.writeHead(status, { ...HEADERS, 'Content-Type': type, 'Cache-Control': cache });
     res.end(req.method === 'HEAD' ? undefined : body);
   };
-  if (req.method !== 'GET' && req.method !== 'HEAD') {
-    return send(405, 'text/plain', 'Method not allowed');
-  }
+  const sendJson = (status, value) => send(status, 'application/json', JSON.stringify(value), 'no-store');
   const url = req.url.split('?')[0];
-  if (Object.hasOwn(API, url)) {
-    return send(200, 'application/json', JSON.stringify(await API[url]()), 'no-store');
+
+  if (req.method !== 'GET' && req.method !== 'HEAD') {
+    try {
+      return sendJson(200, await changeDevices(req, url));
+    } catch (err) {
+      if (!(err instanceof InputError)) throw err;
+      return sendJson(err.status, { error: err.message });
+    }
   }
+  if (url === '/api/status') return sendJson(200, await readStatus());
   if (Object.hasOwn(FILES, url)) {
-    const [file, type] = FILES[url];
-    return send(200, type, await fs.readFile(path.join(PUBLIC, file)));
+    const [file, type, cache] = FILES[url];
+    return send(200, type, await fs.readFile(path.join(PUBLIC, file)), cache);
   }
   return send(404, 'text/plain', 'Not found');
 }

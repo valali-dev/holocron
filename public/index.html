@@ -3,36 +3,84 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="dark light">
   <title>Holocron</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="/fonts/chakra-petch-600.woff2" as="font" type="font/woff2" crossorigin>
+  <script src="/theme.js"></script>
   <link rel="stylesheet" href="/style.css">
   <script type="module" src="/app.js"></script>
 </head>
 <body>
   <header>
-    <h1 data-text="title"></h1>
-    <span id="hostname"></span>
+    <span class="core" id="core"><svg aria-hidden="true"><use href="/icons.svg#cube"/></svg></span>
+    <div class="masthead">
+      <h1 data-text="title"></h1>
+      <p><span id="hostname"></span> <span id="summary" role="status"></span></p>
+    </div>
+    <button class="button icon-only" id="menu-button" popovertarget="menu" data-label="menu">
+      <svg aria-hidden="true"><use href="/icons.svg#user"/></svg>
+    </button>
   </header>
-  <p id="offline" role="status" hidden></p>
-  <p id="config-error" role="status" hidden></p>
+
+  <div id="menu" popover>
+    <fieldset>
+      <legend data-text="theme"></legend>
+      <label><input type="radio" name="theme" value="dark"><span data-text="themeDark"></span></label>
+      <label><input type="radio" name="theme" value="light"><span data-text="themeLight"></span></label>
+    </fieldset>
+  </div>
+
+  <p class="notice" id="offline" role="status" hidden></p>
+  <p class="notice" id="config-error" role="status" hidden></p>
+
   <main id="content" aria-busy="true">
     <section>
-      <h2><span data-text="services"></span> <span id="counts"></span></h2>
+      <div class="heading"><h2 data-text="services"></h2><span id="counts"></span></div>
       <div class="grid" id="services"></div>
     </section>
-    <section id="links-section" hidden>
-      <h2 data-text="links"></h2>
-      <div class="grid" id="links"></div>
+    <section>
+      <div class="heading">
+        <h2 data-text="devices"></h2>
+        <button class="button" data-action="add"><svg aria-hidden="true"><use href="/icons.svg#add"/></svg><span data-text="addDevice"></span></button>
+      </div>
+      <div class="grid" id="devices"></div>
     </section>
     <section>
-      <h2 data-text="server"></h2>
+      <div class="heading"><h2 data-text="server"></h2></div>
       <div class="grid" id="server"></div>
     </section>
     <section>
-      <h2 data-text="storage"></h2>
+      <div class="heading"><h2 data-text="storage"></h2></div>
       <div class="grid" id="storage"></div>
     </section>
   </main>
+
+  <dialog id="device-dialog" aria-labelledby="device-title">
+    <form novalidate>
+      <h2 id="device-title"></h2>
+      <label><span data-text="fieldName"></span><input name="name" maxlength="60" autocomplete="off"></label>
+      <label><span data-text="fieldAddress"></span><input name="url" maxlength="2000" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="192.168.1.1"></label>
+      <label><span data-text="fieldDescription"></span><input name="description" maxlength="120" autocomplete="off"></label>
+      <label><span data-text="fieldIcon"></span><input name="icon" maxlength="16" autocomplete="off"></label>
+      <div class="picks" id="picks" role="group" data-label="pickIcon"></div>
+      <p class="form-error" role="alert"></p>
+      <div class="buttons">
+        <button type="button" class="button" data-close data-text="cancel"></button>
+        <button class="button primary" id="device-save"></button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="delete-dialog" aria-labelledby="delete-title">
+    <form>
+      <h2 id="delete-title"></h2>
+      <p data-text="deleteHint"></p>
+      <p class="form-error" role="alert"></p>
+      <div class="buttons">
+        <button type="button" class="button" data-close data-text="cancel"></button>
+        <button class="button danger" data-text="deleteDevice"></button>
+      </div>
+    </form>
+  </dialog>
 </body>
 </html>

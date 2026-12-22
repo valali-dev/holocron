@@ -18,7 +18,9 @@ services:
       - ./docker-compose.yml:/host/hdd-probe:ro
       # Names, icons and links. Changes there need no restart.
       - ./config:/app/config:ro
-    # Holocron only reads and displays, so it gets no rights beyond that.
+      # The only place Holocron can write to: the devices added on the page.
+      - ./data:/app/data
+    # Apart from that it only reads and displays, so it gets no further rights.
     read_only: true
     cap_drop: [ALL]
     security_opt:
