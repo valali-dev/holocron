@@ -20,6 +20,8 @@ const FILES = {
   '/style.css': ['style.css', 'text/css; charset=utf-8'],
   '/theme.js': ['theme.js', JS],
   '/app.js': ['app.js', JS],
+  '/copy.js': ['copy.js', JS],
+  '/format.js': ['format.js', JS],
   '/dom.js': ['dom.js', JS],
   '/devices.js': ['devices.js', JS],
   '/texts.js': ['texts.js', JS],

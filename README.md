@@ -47,6 +47,10 @@ the order in the file is the order on the page. Containers that are not in the f
 Added, edited and deleted on the page itself. They are stored on the server in `data/devices.json`, which is not part of
 the repo. Everyone who can open the page can change them, because there is no login.
 
+## Copy
+
+The small button on a service and the one next to "Server" copy the values as plain text, one per line.
+
 ## Themes
 
 Dark and light, chosen in the menu at the top right and remembered per device. Without a choice the page follows the

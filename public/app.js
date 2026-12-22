@@ -1,5 +1,7 @@
 import { texts } from './texts.js';
 import { $, fill, el, icon, patch } from './dom.js';
+import { percent, bytes, duration } from './format.js';
+import { copyText, serviceText, systemText } from './copy.js';
 import { setDevices, onDevicesChanged } from './devices.js';
 
 const REFRESH_MS = 3000;
@@ -7,25 +9,6 @@ const TIMEOUT_MS = 8000;
 const CHECK_MS = 30000;
 const CHECK_TIMEOUT_MS = 5000;
 const ICONS = { good: '✓', warning: '!', critical: '✕', off: '–' };
-
-const percent = (n) => `${Math.round(n)}%`;
-
-function bytes(n) {
-  const units = ['B', 'KB', 'MB', 'GB', 'TB', 'PB'];
-  let i = 0;
-  while (n >= 1000 && i < units.length - 1) { n /= 1024; i++; }
-  return `${n.toFixed(n < 10 && i > 0 ? 1 : 0)} ${units[i]}`;
-}
-
-function duration(seconds) {
-  const minutes = Math.floor(seconds / 60);
-  const d = Math.floor(minutes / 1440);
-  const h = Math.floor((minutes % 1440) / 60);
-  const m = minutes % 60;
-  if (d) return `${d} d ${h} h`;
-  if (h) return `${h} h ${m} min`;
-  return `${m} min`;
-}
 
 // Bars stay in the accent colour and only change when something is getting full.
 const fullness = (p) => (p >= 95 ? 'critical' : p >= 85 ? 'warning' : '');
@@ -226,21 +209,34 @@ async function check(url) {
   checks.set(url, { failures, next: Date.now() + (failures ? 0 : CHECK_MS) });
 }
 
-function serviceCard(service, totalMemory) {
-  const { name, since, exitCode, cpu, memory } = service;
-  const isUp = cpu !== undefined;
-  const url = isUp ? address(service) : null;
-  let { state } = service;
-  if (url) {
-    check(url);
-    if (state === 'running' && checks.get(url).failures >= 2) state = 'silent';
-  }
-  const node = entryCard(service, service.link ? url : null);
+// Only services that are up have usage values, see src/containers.js.
+const isUp = (service) => service.cpu !== undefined;
+
+function serviceStatus(service) {
+  const { since, exitCode } = service;
+  const url = isUp(service) ? address(service) : null;
+  const silent = service.state === 'running' && checks.get(url)?.failures >= 2;
+  const state = silent ? 'silent' : service.state;
   const time = since && (exitCode == null
     ? fill(texts.up, { time: since })
     : fill(texts.exitedAgo, { code: exitCode, time: since }));
-  node.append(status(SERVICE_LEVELS[state], [texts.containerStates[state], time].filter(Boolean).join(', ')));
-  if (isUp) {
+  return { state, url, text: [texts.containerStates[state], time].filter(Boolean).join(', ') };
+}
+
+function serviceCard(service, totalMemory) {
+  const { id, name, cpu, memory } = service;
+  const { state, url, text } = serviceStatus(service);
+  if (url) check(url);
+  const node = entryCard(service, service.link ? url : null);
+  const row = el('div', 'status-row');
+  const copy = el('button', 'button icon-only quiet');
+  copy.dataset.copy = id;
+  copy.title = fill(texts.copyLabel, { name });
+  copy.setAttribute('aria-label', copy.title);
+  copy.append(icon('copy'));
+  row.append(status(SERVICE_LEVELS[state], text), copy);
+  node.append(row);
+  if (isUp(service)) {
     const usage = el('div', 'usage');
     const add = (label, value, p) => {
       const cell = el('div');
@@ -262,7 +258,7 @@ function renderServices(services, totalMemory) {
       : status('critical', texts.servicesUnavailable)]);
     return;
   }
-  const up = services.filter((s) => s.cpu !== undefined).length;
+  const up = services.filter(isUp).length;
   const down = services.length - up;
   $('counts').textContent = [
     fill(texts.countRunning, { n: up }),
@@ -284,6 +280,7 @@ function render({ host, services, devices, configError }) {
   renderSummary();
 }
 
+let latest = null;
 let lastUpdate = null;
 let timer = null;
 let running = false;
@@ -300,7 +297,8 @@ async function refresh() {
   try {
     const res = await fetch('/api/status', { signal: AbortSignal.timeout(TIMEOUT_MS) });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    render(await res.json());
+    latest = await res.json();
+    render(latest);
     lastUpdate = new Date();
     $('offline').hidden = true;
     $('content').classList.remove('stale');
@@ -333,6 +331,17 @@ for (const input of document.querySelectorAll('input[name=theme]')) {
 }
 
 onDevicesChanged(refresh);
+
+document.addEventListener('click', (event) => {
+  const id = event.target.closest('[data-copy]')?.dataset.copy;
+  if (id == null || !latest) return;
+  if (id === '') {
+    copyText(systemText(latest.host));
+    return;
+  }
+  const service = latest.services?.find((s) => s.id === id);
+  if (service) copyText(serviceText(service, serviceStatus(service)));
+});
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) clearTimeout(timer);
   else refresh();

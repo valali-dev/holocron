@@ -46,7 +46,10 @@
       <div class="grid" id="devices"></div>
     </section>
     <section>
-      <div class="heading"><h2 data-text="server"></h2></div>
+      <div class="heading">
+        <h2 data-text="server"></h2>
+        <button class="button" data-copy="" data-label="copySystem"><svg aria-hidden="true"><use href="/icons.svg#copy"/></svg><span data-text="copy"></span></button>
+      </div>
       <div class="grid" id="server"></div>
     </section>
     <section>
@@ -54,6 +57,8 @@
       <div class="grid" id="storage"></div>
     </section>
   </main>
+
+  <p id="toast" role="status"></p>
 
   <dialog id="device-dialog" aria-labelledby="device-title">
     <form novalidate>
