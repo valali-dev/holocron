@@ -2,7 +2,7 @@ import { texts } from './texts.js';
 
 const REFRESH_MS = 3000;
 const TIMEOUT_MS = 8000;
-const ICONS = { good: '✓', warning: '!', critical: '✕' };
+const ICONS = { good: '✓', warning: '!', critical: '✕', off: '–' };
 
 const $ = (id) => document.getElementById(id);
 const fill = (text, values) => text.replace(/\{(\w+)\}/g, (_, key) => values[key]);
@@ -138,11 +138,58 @@ function raidCards(raid) {
   });
 }
 
-function render(host) {
+const CONTAINER_LEVELS = {
+  running: 'good', starting: 'warning', unhealthy: 'critical', paused: 'warning',
+  restarting: 'critical', stopped: 'off', crashed: 'critical', created: 'off',
+};
+
+function containerCard(container, totalMemory) {
+  const { name, state, since, exitCode, cpu, memory } = container;
+  const node = el('div', 'card service');
+  const time = since && (exitCode == null
+    ? fill(texts.up, { time: since })
+    : fill(texts.exitedAgo, { code: exitCode, time: since }));
+  node.append(
+    el('h3', '', name),
+    status(CONTAINER_LEVELS[state], [texts.containerStates[state], time].filter(Boolean).join(' · ')),
+  );
+  if (cpu != null || memory != null) {
+    const usage = el('div', 'usage');
+    const add = (label, value, p) => {
+      const cell = el('div');
+      cell.append(el('span', 'label', label), el('span', 'number', value ?? '–'), meter(p || 0, `${name}: ${label}`));
+      usage.append(cell);
+    };
+    add(texts.cpu, cpu == null ? null : `${cpu.toFixed(1)}%`, cpu);
+    add(texts.memory, memory == null ? null : bytes(memory), totalMemory ? (memory / totalMemory) * 100 : 0);
+    node.append(usage);
+  }
+  return node;
+}
+
+function renderContainers(containers, totalMemory) {
+  if (!containers?.length) {
+    $('counts').textContent = '';
+    $('services').replaceChildren(containers
+      ? el('p', 'detail', texts.servicesNone)
+      : status('critical', texts.servicesUnavailable));
+    return;
+  }
+  const up = containers.filter((c) => c.cpu !== undefined).length;
+  const down = containers.length - up;
+  $('counts').textContent = [
+    fill(texts.countRunning, { n: up }),
+    down && fill(texts.countStopped, { n: down }),
+  ].filter(Boolean).join(', ');
+  $('services').replaceChildren(...containers.map((c) => containerCard(c, totalMemory)));
+}
+
+function render({ host, containers }) {
   $('hostname').textContent = host.hostname || '';
   $('server').replaceChildren(
     cpuCard(host.cpu), memoryCard(host.memory), temperatureCard(host.temperature), uptimeCard(host.uptime),
   );
+  renderContainers(containers, host.memory?.total);
   $('storage').replaceChildren(...host.disks.map(diskCard), ...raidCards(host.raid));
 }
 
@@ -155,7 +202,7 @@ async function refresh() {
   running = true;
   clearTimeout(timer);
   try {
-    const res = await fetch('/api/host', { signal: AbortSignal.timeout(TIMEOUT_MS) });
+    const res = await fetch('/api/status', { signal: AbortSignal.timeout(TIMEOUT_MS) });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     render(await res.json());
     lastUpdate = new Date();

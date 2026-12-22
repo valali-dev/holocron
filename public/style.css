@@ -88,6 +88,18 @@ h2 { margin: 28px 0 12px; font-size: 1.1rem; }
 .value.status { font-size: 1.6rem; margin-top: 2px; gap: 8px; }
 .value.status::before { width: 24px; height: 24px; font-size: 15px; }
 
+#counts { margin-left: 4px; font-size: 0.875rem; font-weight: 400; color: var(--text-muted); }
+
+.service h3 { font-size: 1.05rem; font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
+.service .status { display: flex; margin-top: 4px; color: var(--text-muted); }
+.service .status::before { flex: none; }
+.usage { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 12px; font-size: 0.875rem; }
+.usage > div { display: grid; grid-template-columns: 1fr auto; }
+.usage .label { color: var(--text-muted); }
+.usage .number { font-variant-numeric: tabular-nums; }
+.usage .meter { grid-column: 1 / -1; height: 6px; margin-top: 4px; }
+
+.off { --level: var(--text-muted); }
 .good { --level: var(--good); }
 .warning { --level: var(--warning); }
 .critical { --level: var(--critical); }

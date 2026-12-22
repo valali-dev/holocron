@@ -21,3 +21,28 @@ services:
     cap_drop: [ALL]
     security_opt:
       - no-new-privileges:true
+    networks: [default, docker]
+    depends_on: [docker-proxy]
+
+  # The only container with access to Docker. It lets just two read-only
+  # requests through (see src/docker-proxy.js) and has no port to the outside.
+  docker-proxy:
+    build: .
+    container_name: holocron-docker-proxy
+    command: ["node", "src/docker-proxy.js"]
+    restart: unless-stopped
+    init: true
+    user: "0:0" # root, because the Docker socket belongs to root
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    networks: [docker]
+    labels:
+      holocron.hide: "true"
+
+networks:
+  docker:
+    internal: true

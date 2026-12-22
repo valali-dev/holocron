@@ -16,14 +16,21 @@ Update: `git pull`, then the same command again.
 
 | Path | Purpose |
 |---|---|
-| `src/server.js` | Web server: serves the page and `/api/host` |
+| `src/server.js` | Web server: serves the page and `/api/status` |
 | `src/host.js` | Reads CPU, memory, temperature, uptime, disks and RAID |
+| `src/containers.js` | Lists the containers and works out their CPU and memory use |
+| `src/docker-proxy.js` | Second, tiny container: the only one with access to Docker, see below |
 | `public/` | The page. All visible texts are in `texts.js`, all colours at the top of `style.css` |
 | `test/` | Tests, run with `npm test` (Node 22 or newer, no packages needed) |
 
 ## Rules
 
 - Holocron only reads and displays. It cannot change anything on the server.
+- Access to the Docker socket means full control of the server. So the dashboard itself never gets it: `docker-proxy.js`
+  has it and answers exactly two read-only questions (list of containers, usage of one container). Passwords from `.env`
+  files, logs and all commands stay out of reach. It has no port to the outside.
+- CPU per service is the share of the whole server (100% = all cores busy), so it compares with the CPU card.
+- New containers show up by themselves. The label `holocron.hide: "true"` hides one.
 - No login, so it is only bound to the LAN and Tailscale addresses.
 - The page asks for new values every 3 seconds, and only while it is visible.
 - A value that cannot be read shows "Not available"; the rest keeps working.
@@ -31,6 +38,6 @@ Update: `git pull`, then the same command again.
 ## Plan
 
 - [x] Part 1: server values
-- [ ] Part 2: containers with status, uptime, CPU and memory (read-only socket proxy)
+- [x] Part 2: containers with status, uptime, CPU and memory
 - [ ] Part 3: links, reachability check, own names/icons/hidden services by file, links to other devices
 - Later: themes, history, values from the services themselves

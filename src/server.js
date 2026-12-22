@@ -2,6 +2,7 @@ import http from 'node:http';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { createHostReader } from './host.js';
+import { createContainerReader } from './containers.js';
 
 const PORT = Number(process.env.PORT) || 3000;
 const PUBLIC = path.join(import.meta.dirname, '../public');
@@ -29,8 +30,28 @@ const readHost = createHostReader({
   ],
 });
 
+const readContainers = createContainerReader(process.env.DOCKER_PROXY || 'http://docker-proxy:2375');
+
+let dockerDown = false;
+
+async function readStatus() {
+  const [host, containers] = await Promise.all([
+    readHost(),
+    // Without Docker the server values must still be shown.
+    readContainers().then((list) => {
+      dockerDown = false;
+      return list;
+    }, (err) => {
+      if (!dockerDown) console.error('Docker is not reachable:', err.cause?.message || err.message);
+      dockerDown = true;
+      return null;
+    }),
+  ]);
+  return { host, containers };
+}
+
 const API = {
-  '/api/host': readHost,
+  '/api/status': readStatus,
 };
 
 async function handle(req, res) {

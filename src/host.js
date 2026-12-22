@@ -3,8 +3,8 @@
 // rights are needed.
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { cached } from './cached.js';
 
-const CACHE_MS = 1500;       // several open tabs share one measurement
 const MAX_SAMPLE_AGE = 10000; // older CPU samples would average over too long
 const FIRST_SAMPLE_MS = 400;
 
@@ -107,7 +107,6 @@ async function readDisk({ id, probe }) {
 
 export function createHostReader({ proc = '/proc', sys = '/sys', hostnameFile, disks = [] }) {
   let lastCpu = null;
-  let cached = null;
 
   const sampleCpu = async () => ({
     at: Date.now(),
@@ -143,12 +142,5 @@ export function createHostReader({ proc = '/proc', sys = '/sys', hostnameFile, d
     return { hostname, cpu, memory, uptime, temperature, raid, disks: diskList };
   }
 
-  return function read() {
-    if (!cached || Date.now() - cached.at > CACHE_MS) {
-      const value = measure();
-      cached = { at: Date.now(), value };
-      value.catch(() => { cached = null; });
-    }
-    return cached.value;
-  };
+  return cached(measure);
 }
