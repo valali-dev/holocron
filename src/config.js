@@ -4,7 +4,7 @@ import fs from 'node:fs/promises';
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 
 export function parseConfig(text) {
-  const { services = {}, backups = {}, alerts = {} } = JSON.parse(text);
+  const { services = {}, backups = {}, alerts = {}, sshUser = null } = JSON.parse(text);
   if (!isObject(services)) throw new Error('"services" must be written in { }');
   for (const [id, entry] of Object.entries(services)) {
     if (!isObject(entry)) throw new Error(`${id}: must be written in { }`);
@@ -19,7 +19,8 @@ export function parseConfig(text) {
   }
   if (!isObject(alerts)) throw new Error('"alerts" must be written in { }');
   if (alerts.serviceMinutes != null && !(alerts.serviceMinutes >= 0)) throw new Error('"serviceMinutes" must be a number');
-  return { services, backups, alerts };
+  if (sshUser != null && !/^[a-z_][a-z0-9_-]*$/.test(sshUser)) throw new Error('"sshUser" must be a user name');
+  return { services, backups, alerts, sshUser };
 }
 
 // The file is read again every time, so changes need no restart. With a
@@ -28,7 +29,7 @@ export async function readConfig(file) {
   try {
     return { ...parseConfig(await fs.readFile(file, 'utf8')), error: null };
   } catch (err) {
-    return { services: {}, backups: {}, alerts: {}, error: err.code === 'ENOENT' ? null : err.message };
+    return { services: {}, backups: {}, alerts: {}, sshUser: null, error: err.code === 'ENOENT' ? null : err.message };
   }
 }
 

@@ -1,0 +1,42 @@
+#!/bin/bash
+# Installed as /usr/local/sbin/holocron-poweroff and started as root by
+# holocron-poweroff.path. Switches the server off when Holocron asks for it
+# and sets the clock that starts it again on the next weekday morning.
+set -u
+
+REQUEST=${REQUEST:-/mnt/data/vampire/stacks/holocron/data/poweroff.request}
+START_AT=07:45       # same time as in the crontab of root
+START_DAYS="1 2 3 4 5" # 1 = Monday, 7 = Sunday
+
+[ -e "$REQUEST" ] || exit 0
+age=$(( $(date +%s) - $(stat -c %Y "$REQUEST") ))
+
+# If the file cannot be deleted, the server would switch off after every start.
+rm -f "$REQUEST"
+if [ -e "$REQUEST" ]; then
+  echo "Cannot delete $REQUEST, so nothing is done." >&2
+  exit 1
+fi
+if [ "$age" -gt 60 ]; then
+  echo "The request is $age seconds old and is ignored."
+  exit 0
+fi
+
+now=$(date +%s)
+wake=
+for i in 0 1 2 3 4 5 6 7; do
+  day=$(date -d "+$i day" +%F)
+  time=$(date -d "$day $START_AT" +%s)
+  # At least 5 minutes, or the time could pass while still shutting down.
+  if [[ " $START_DAYS " == *" $(date -d "$day" +%u) "* ]] && [ "$time" -gt $((now + 300)) ]; then
+    wake=$time
+    break
+  fi
+done
+
+if [ -z "$wake" ] || ! rtcwake -m no -t "$wake"; then
+  echo "Cannot set the time for the next start, so the server stays on." >&2
+  exit 1
+fi
+echo "Switching off, next start: $(date -d "@$wake" '+%A %F %H:%M')"
+systemctl poweroff

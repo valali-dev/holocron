@@ -23,6 +23,7 @@
   </header>
 
   <div id="menu" popover>
+    <div class="menu-body">
     <fieldset>
       <legend data-text="theme"></legend>
       <div id="themes"></div>
@@ -37,6 +38,12 @@
       <p class="detail" id="alerts-state"></p>
       <button class="button" id="alerts-test" data-text="alertsTest"></button>
       <p class="form-error" id="alerts-error" role="alert"></p>
+    </div>
+    <div class="menu-part" id="server-part" hidden>
+      <h3 data-text="server"></h3>
+      <button class="button" id="ssh-copy" data-text="sshCopy"></button>
+      <button class="button danger" id="poweroff" data-text="powerOff"></button>
+    </div>
     </div>
     <input type="file" id="theme-file" accept=".json,application/json" hidden>
   </div>
@@ -101,6 +108,19 @@
       <div class="ranges" id="ranges" role="group" data-label="historyRange"></div>
       <div id="charts"></div>
     </div>
+  </dialog>
+
+  <dialog id="poweroff-dialog" aria-labelledby="poweroff-title">
+    <form>
+      <h2 id="poweroff-title" data-text="powerTitle"></h2>
+      <p id="poweroff-hint"></p>
+      <label><span data-text="powerPin"></span><input id="pin" type="password" inputmode="numeric" autocomplete="off" maxlength="30"></label>
+      <p class="form-error" role="alert"></p>
+      <div class="buttons">
+        <button type="button" class="button" data-close data-text="cancel"></button>
+        <button class="button danger" data-text="powerOff"></button>
+      </div>
+    </form>
   </dialog>
 
   <dialog id="delete-dialog" aria-labelledby="delete-title">

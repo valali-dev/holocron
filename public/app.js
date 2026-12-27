@@ -4,6 +4,7 @@ import { percent, bytes, duration } from './format.js';
 import { copyText, serviceText, systemText, statLines, backupLines, backupState } from './copy.js';
 import { setDevices, onDevicesChanged } from './devices.js';
 import { request } from './dialogs.js';
+import { renderPower, powerNotice } from './power.js';
 import { showHistory } from './history.js';
 import { onThemeChanged, renderThemes } from './themes.js';
 
@@ -287,7 +288,13 @@ function renderServices(services, totalMemory) {
   patch($('services'), services.map((s) => serviceCard(s, totalMemory)));
 }
 
-function render({ host, services, devices, backups, alerts, configError }) {
+// Problems with the connection, or what happens after switching off.
+function showNotice(text) {
+  $('offline').textContent = text || '';
+  $('offline').hidden = !text;
+}
+
+function render({ host, services, devices, backups, alerts, sshUser, poweroff, configError }) {
   $('config-error').textContent = configError ? fill(texts.configError, { error: configError }) : '';
   $('config-error').hidden = !configError;
   renderServices(services, host.memory?.total);
@@ -298,6 +305,7 @@ function render({ host, services, devices, backups, alerts, configError }) {
   ]);
   patch($('storage'), [...host.disks.map(diskCard), ...raidCards(host.raid)]);
   renderBackups(backups);
+  renderPower({ sshUser, poweroff });
   $('alerts-state').textContent = !alerts.ready ? texts.alertsOff
     : alerts.error ? fill(texts.alertsFailed, alerts) : texts.alertsReady;
   $('alerts-test').hidden = !alerts.ready;
@@ -324,15 +332,14 @@ async function refresh() {
     latest = await res.json();
     render(latest);
     lastUpdate = new Date();
-    $('offline').hidden = true;
+    showNotice(powerNotice(true));
     $('content').classList.remove('stale');
     $('content').removeAttribute('aria-busy');
   } catch (err) {
     console.error(err);
-    $('offline').textContent = lastUpdate
+    showNotice(powerNotice(false) || (lastUpdate
       ? fill(texts.offline, { time: lastUpdate.toLocaleTimeString('en-GB') })
-      : texts.offlineEmpty;
-    $('offline').hidden = false;
+      : texts.offlineEmpty));
     $('content').classList.add('stale');
     $('core').className = 'core off';
     $('summary').textContent = '';

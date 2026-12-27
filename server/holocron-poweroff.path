@@ -1,0 +1,8 @@
+[Unit]
+Description=Wait for Holocron to ask for a power off
+
+[Path]
+PathExists=/mnt/data/vampire/stacks/holocron/data/poweroff.request
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,6 @@
+[Unit]
+Description=Switch the server off because Holocron asked for it
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/holocron-poweroff

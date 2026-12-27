@@ -11,6 +11,7 @@ import { createHistory, toRows, RANGES } from './history.js';
 import { everyMinute } from './minute.js';
 import { createAlerts } from './alerts.js';
 import { createTelegram } from './telegram.js';
+import { createPower } from './power.js';
 import { readCollected, judgeBackups } from './backups.js';
 import { createOllamaReader } from './ollama.js';
 
@@ -38,6 +39,7 @@ const FILES = {
   '/themes.js': ['themes.js', JS],
   '/history.js': ['history.js', JS],
   '/dialogs.js': ['dialogs.js', JS],
+  '/power.js': ['power.js', JS],
   '/texts.js': ['texts.js', JS],
   '/favicon.svg': ['favicon.svg', SVG],
   '/icons.svg': ['icons.svg', SVG],
@@ -79,6 +81,8 @@ const alerts = createAlerts(path.join(DATA, 'alerts.json'), createTelegram({
   token: process.env.TELEGRAM_BOT_TOKEN,
   chat: process.env.TELEGRAM_CHAT_ID,
 }));
+
+const power = createPower({ pin: process.env.POWEROFF_PIN, file: path.join(DATA, 'poweroff.request') });
 
 // Own readers, so every recorded value is the average of the whole minute.
 const minute = { maxSampleAge: 90000 };
@@ -147,6 +151,8 @@ async function readStatus() {
     backups: judgeBackups(report, config.backups, now),
     devices: deviceList,
     alerts: alerts.state(),
+    sshUser: config.sshUser,
+    poweroff: power.ready,
     configError: config.error,
   };
 }
@@ -176,6 +182,7 @@ async function change(req, url) {
     if (!await alerts.test()) throw new InputError('Wait a few seconds before the next test.', 429);
     return {};
   }
+  if (req.method === 'POST' && url === '/api/poweroff') return power.request((await readJson(req))?.pin);
   const [, kind, id] = url.match(/^\/api\/(devices|themes)(?:\/([\w-]+))?$/) || [];
   const store = { devices, themes }[kind];
   if (store && !id && req.method === 'POST') return store.add(await readJson(req));

@@ -157,15 +157,14 @@ h1 { font-size: 2rem; font-weight: 600; line-height: 1.1; color: var(--title); }
   inset: 82px max(20px, calc((100vw - 1200px) / 2)) auto auto;
   margin: 0;
   width: 260px;
-  padding: 16px;
   color: var(--text);
   overflow: visible;
   --fill: var(--surface-light);
 }
+.menu-body { max-height: calc(100dvh - 100px); padding: 16px; overflow: auto; overscroll-behavior: contain; }
 #menu:not(:popover-open) { display: none; }
 #menu fieldset { margin: 0; padding: 0; border: 0; }
 #menu legend { padding: 0 0 6px; color: var(--text-muted); }
-#themes { max-height: 50dvh; overflow: auto; }
 .theme-row { display: flex; align-items: center; }
 .menu-actions { display: grid; gap: 8px; margin-top: 12px; }
 #theme-error { margin-top: 10px; }

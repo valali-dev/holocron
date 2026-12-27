@@ -23,6 +23,7 @@ Update: `git pull`, then the same command again.
 | `src/history.js` | Records one value per minute, keeps 30 days in `data/history.db` (SQLite) |
 | `src/collector.js` | Third container: counts wiki pages and looks at the backups, see below |
 | `src/alerts.js`, `src/telegram.js` | Messages to Telegram, see below |
+| `src/power.js`, `server/` | Switching the server off, see below |
 | `src/backups.js` | Decides whether the backups are recent enough |
 | `src/ollama.js` | Asks Ollama for installed and loaded models |
 | `src/devices.js`, `src/themes.js`, `src/store.js` | Devices and themes added on the page |
@@ -82,6 +83,25 @@ chat ID. After adding it, run `docker compose up -d` once more and use "Send tes
 `alerts` in `config/services.json` switches each kind on or off and sets `serviceMinutes`. `"alerts": false` on a single
 service leaves out only that one.
 
+## Power off and SSH
+
+"Copy SSH command" copies `ssh USER@ADDRESS` with the address of the open page. The user is `sshUser` in
+`config/services.json`; without it there is no button.
+
+"Power off" asks for a PIN, only here, the rest of the page has no login. After 5 wrong PINs it is locked for 15 minutes
+for everyone. Holocron has no right to switch anything off: it creates `data/poweroff.request`, and a systemd service on
+the server deletes that file, sets the clock for the next start (Monday to Friday, 07:45) and switches off. If the clock
+cannot be set, the server stays on. Install it once, in this folder:
+
+    sudo install -m 755 server/holocron-poweroff /usr/local/sbin/
+    sudo install -m 644 server/holocron-poweroff.path server/holocron-poweroff.service /etc/systemd/system/
+    sudo systemctl daemon-reload
+    sudo systemctl enable --now holocron-poweroff.path
+
+Add `POWEROFF_PIN=` with at least 6 digits to `.env` and run `docker compose up -d`. The script on the server is a copy
+on purpose, so changing a file in this folder never changes what root runs. Paths and times are at its top; the path is
+also in `holocron-poweroff.path`.
+
 ## Themes
 
 Dark and light, chosen in the menu at the top right and remembered per device. Without a choice the page follows the
@@ -103,6 +123,7 @@ Every minute, also when nobody has the page open. One point in the chart is 1 mi
 ## Rules
 
 - Holocron only reads and displays. It can only write to its own `data` folder.
+  Even the power off is just a request in that folder.
 - Access to the Docker socket means full control of the server. So the dashboard itself never gets it: `docker-proxy.js`
   has it and answers exactly two read-only questions (list of containers, usage of one container). Passwords from `.env`
   files, logs and all commands stay out of reach. It has no port to the outside.
@@ -125,3 +146,4 @@ Every minute, also when nobody has the page open. One point in the chart is 1 mi
 - [x] Devices on the page, Open buttons, menu with dark and light theme
 - [x] History, numbers from the services, backup status, own themes
 - [x] Messages to Telegram
+- [x] Power off with PIN, SSH command
