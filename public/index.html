@@ -123,6 +123,17 @@
     </form>
   </dialog>
 
+  <dialog id="shutdown-dialog" aria-labelledby="shutdown-title">
+    <div class="dialog-body shutdown">
+      <span class="core" id="shutdown-core"><svg aria-hidden="true"><use href="/icons.svg#cube"/></svg></span>
+      <div role="status">
+        <h2 id="shutdown-title"></h2>
+        <p id="shutdown-hint"></p>
+      </div>
+      <button type="button" class="button" data-close data-text="close"></button>
+    </div>
+  </dialog>
+
   <dialog id="delete-dialog" aria-labelledby="delete-title">
     <form>
       <h2 id="delete-title"></h2>

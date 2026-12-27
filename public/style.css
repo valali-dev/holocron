@@ -121,6 +121,9 @@ h1 { font-size: 2rem; font-weight: 600; line-height: 1.1; color: var(--title); }
 .core.off { --light: var(--text-muted); }
 .core.off::before { display: none; }
 
+.pulse::after, .pulse::before { animation: pulse 1.6s ease-in-out infinite alternate; }
+@keyframes pulse { to { opacity: 0.15; } }
+
 /* Buttons */
 .button {
   --cut: 8px;
@@ -271,6 +274,9 @@ dialog h2 { font-size: 1.35rem; font-weight: 600; overflow-wrap: anywhere; }
 dialog form { display: grid; gap: 14px; max-height: calc(100dvh - 24px); padding: 24px; overflow: auto; }
 dialog.wide { width: min(860px, calc(100vw - 24px)); }
 .dialog-body { display: grid; gap: 16px; max-height: calc(100dvh - 24px); padding: 24px; overflow: auto; }
+.shutdown { justify-items: center; text-align: center; }
+.shutdown .core { margin: 8px 0; transform: scale(1.3); }
+.shutdown p { margin-top: 6px; color: var(--text-muted); }
 .dialog-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 dialog label { display: grid; gap: 4px; color: var(--text-muted); }
 dialog input {
@@ -328,5 +334,5 @@ dialog input::placeholder { color: var(--text-muted); opacity: 0.8; }
   .heading .button { padding: 6px 10px; }
   .button.icon-only { width: 40px; }
 }
-@media (prefers-reduced-motion: reduce) { .meter > div { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .meter > div { transition: none; } .pulse::after, .pulse::before { animation: none; } }
 @media (forced-colors: active) { .card, .button, dialog, #menu, .notice { border: 1px solid; clip-path: none; } }

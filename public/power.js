@@ -5,10 +5,12 @@ import { copyText } from './copy.js';
 import { request, openDialog, submitDialog } from './dialogs.js';
 
 const EXPECTED_MS = 120000; // the server should be off by then
+// Holocron itself is among the first to stop. Only when nothing answers for
+// this long, the rest of the server has had time to finish as well.
+const SILENCE_MS = 15000;
 
 let user = null;
-let offSince = null;
-let wasOff = false;
+let state = null; // null, 'going', 'off' or 'failed'
 
 export function renderPower({ sshUser, poweroff }) {
   user = sshUser;
@@ -17,21 +19,51 @@ export function renderPower({ sshUser, poweroff }) {
   $('server-part').hidden = !sshUser && !poweroff;
 }
 
-// The notice after switching off, null when nothing was switched off.
+const TEXTS = {
+  going: () => [texts.powerGoing, texts.powerGoingHint],
+  off: () => [texts.powerOffDone, texts.powerOffDoneHint],
+  failed: () => [texts.powerFailed, texts.powerFailedHint],
+};
+const CORES = { going: 'core caution pulse', off: 'core off', failed: 'core alarm' };
+
+function show(next) {
+  state = next;
+  const [title, hint] = TEXTS[state]();
+  $('shutdown-title').textContent = title;
+  $('shutdown-hint').textContent = hint;
+  $('shutdown-core').className = CORES[state];
+}
+
+// The notice on the page, for when the dialog was closed. null: nothing to say.
 export function powerNotice(online) {
-  if (!offSince) return null;
-  if (!online) {
-    wasOff = true;
-    return texts.powerIsOff;
-  }
-  if (wasOff) {
+  if (state === 'off' && online) {
     // It has started again.
-    offSince = null;
-    wasOff = false;
-    return null;
+    state = null;
+    $('shutdown-dialog').close();
   }
-  if (Date.now() - offSince < EXPECTED_MS) return texts.powerGoingOff;
-  return texts.powerStillOn;
+  return state && TEXTS[state]().join('. ');
+}
+
+const answers = () => fetch('/favicon.svg', { method: 'HEAD', cache: 'no-store', signal: AbortSignal.timeout(3000) })
+  .then(() => true, () => false);
+
+async function watchShutdown() {
+  show('going');
+  openDialog($('shutdown-dialog'));
+  const start = Date.now();
+  let silentSince = null;
+  while (state === 'going') {
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    if (await answers()) {
+      silentSince = null;
+      if (Date.now() - start > EXPECTED_MS) show('failed');
+    } else if (!navigator.onLine) {
+      silentSince = null; // this device is offline, that says nothing about the server
+    } else {
+      silentSince ??= Date.now();
+      if (Date.now() - silentSince >= SILENCE_MS) show('off');
+    }
+  }
 }
 
 // The same address as this page, at home as well as through Tailscale.
@@ -47,8 +79,9 @@ $('poweroff-dialog').querySelector('form').addEventListener('submit', (event) =>
   event.preventDefault();
   const pin = $('pin').value;
   $('pin').value = '';
+  let done = false;
   submitDialog($('poweroff-dialog'), async () => {
     await request('POST', '/api/poweroff', { pin });
-    offSince = Date.now();
-  }).then(() => $('pin').focus());
+    done = true;
+  }).then(() => (done ? watchShutdown() : $('pin').focus()));
 });
