@@ -5,6 +5,8 @@ import { copyText, serviceText, systemText, statLines, backupLines, backupState 
 import { setDevices, onDevicesChanged } from './devices.js';
 import { request } from './dialogs.js';
 import { renderPower, powerNotice } from './power.js';
+import { renderReports } from './reports.js';
+import './settings.js';
 import { showHistory } from './history.js';
 import { onThemeChanged, renderThemes } from './themes.js';
 
@@ -175,7 +177,7 @@ function renderDevices(devices) {
 
 // The cube at the top sums up what the cards below report.
 function renderSummary() {
-  const affected = (level) => new Set([...document.querySelectorAll(`#content .${level}`)]
+  const affected = (level) => new Set([...document.querySelectorAll(`#content section:not(#reports-section) .${level}`)]
     .map((node) => node.closest('.card') || node)).size;
   const problems = affected('critical');
   const warnings = affected('warning');
@@ -256,7 +258,7 @@ function serviceCard(service, totalMemory) {
   return node;
 }
 
-const BACKUP_LEVELS = { ok: 'good', old: 'warning', none: 'critical', empty: 'critical', unreadable: 'warning' };
+const BACKUP_LEVELS = { failed: 'critical', ok: 'good', old: 'warning', none: 'critical', empty: 'critical', unreadable: 'warning' };
 
 function backupCard(backup) {
   const node = entryCard(backup);
@@ -294,7 +296,7 @@ function showNotice(text) {
   $('offline').hidden = !text;
 }
 
-function render({ host, services, devices, backups, alerts, sshUser, poweroff, configError }) {
+function render({ host, services, devices, backups, reports, alerts, sshUser, poweroff, configError }) {
   $('config-error').textContent = configError ? fill(texts.configError, { error: configError }) : '';
   $('config-error').hidden = !configError;
   renderServices(services, host.memory?.total);
@@ -305,10 +307,12 @@ function render({ host, services, devices, backups, alerts, sshUser, poweroff, c
   ]);
   patch($('storage'), [...host.disks.map(diskCard), ...raidCards(host.raid)]);
   renderBackups(backups);
+  renderReports(reports);
   renderPower({ sshUser, poweroff });
   $('alerts-state').textContent = !alerts.ready ? texts.alertsOff
     : alerts.error ? fill(texts.alertsFailed, alerts) : texts.alertsReady;
   $('alerts-test').hidden = !alerts.ready;
+  $('alerts-choose').hidden = !alerts.ready;
   renderSummary();
 }
 
@@ -365,6 +369,7 @@ function applyTexts() {
 applyTexts();
 onThemeChanged(applyTexts);
 onDevicesChanged(refresh);
+document.addEventListener('holocron-refresh', refresh);
 
 $('alerts-test').addEventListener('click', async () => {
   const button = $('alerts-test');

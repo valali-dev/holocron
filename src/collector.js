@@ -36,8 +36,16 @@ export async function readWiki(root) {
   };
 }
 
+// The last lines the backup script wrote.
+async function readLog(file) {
+  const text = await fs.readFile(file, 'utf8').catch(() => '');
+  return text.trim().split('\n').slice(-5).join('\n').slice(-600) || null;
+}
+
 export async function readWikiBackups(root) {
-  const backup = { id: 'wiki', kind: 'wiki', count: 0, last: null, size: null, empty: false };
+  const backup = {
+    id: 'wiki', kind: 'wiki', count: 0, last: null, size: null, empty: false, log: await readLog(path.join(root, 'backup.log')),
+  };
   for await (const file of files(root, 3)) {
     if (!/^own-wiki-.*\.tar\.gz$/.test(path.basename(file))) continue;
     const { mtimeMs, size } = await fs.stat(file);

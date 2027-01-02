@@ -12,6 +12,8 @@ import { everyMinute } from './minute.js';
 import { createAlerts } from './alerts.js';
 import { createTelegram } from './telegram.js';
 import { createPower } from './power.js';
+import { createSettings } from './settings.js';
+import { createBackrest, failedReports } from './backrest.js';
 import { readCollected, judgeBackups } from './backups.js';
 import { createOllamaReader } from './ollama.js';
 
@@ -40,6 +42,8 @@ const FILES = {
   '/history.js': ['history.js', JS],
   '/dialogs.js': ['dialogs.js', JS],
   '/power.js': ['power.js', JS],
+  '/reports.js': ['reports.js', JS],
+  '/settings.js': ['settings.js', JS],
   '/texts.js': ['texts.js', JS],
   '/favicon.svg': ['favicon.svg', SVG],
   '/icons.svg': ['icons.svg', SVG],
@@ -82,6 +86,15 @@ const alerts = createAlerts(path.join(DATA, 'alerts.json'), createTelegram({
   chat: process.env.TELEGRAM_CHAT_ID,
 }));
 
+const settings = createSettings(path.join(DATA, 'settings.json'));
+const backrest = createBackrest(path.join(DATA, 'backrest.json'), process.env.REPORT_TOKEN);
+
+const readReports = () => backrest.list().catch((err) => {
+  console.error('Cannot read the reports of Backrest:', err.message);
+  return null;
+});
+const lastRestic = (backups) => Math.max(0, ...(backups || []).filter((b) => b.kind === 'restic').map((b) => b.last));
+
 const power = createPower({ pin: process.env.POWEROFF_PIN, file: path.join(DATA, 'poweroff.request') });
 
 // Own readers, so every recorded value is the average of the whole minute.
@@ -104,11 +117,14 @@ everyMinute(async () => {
   }
   // With a mistake in the config, names and limits would be wrong.
   if (config.error) return;
+  const backups = judgeBackups(report, config.backups, now);
+  const reports = await readReports();
   await alerts.check({
     host,
     services: containers && applyConfig(containers, config.services),
-    backups: judgeBackups(report, config.backups, now),
-  }, config.alerts);
+    backups,
+    reports: reports && failedReports(reports, lastRestic(backups)),
+  }, await settings.read(config));
 });
 
 // Numbers from the services themselves, chosen with "stats" in the config.
@@ -124,6 +140,19 @@ async function addStats(services, report) {
 }
 
 let dockerDown = false;
+
+// The card shows the newest result of every device that uses Backrest.
+function addBackrest(backups, reports) {
+  if (!backups) return null;
+  const first = backups.find((b) => b.kind === 'restic');
+  const failed = failedReports(reports || [], lastRestic(backups));
+  return backups.map(({ log, ...backup }) => (backup.id !== first?.id ? backup : {
+    ...backup,
+    state: failed.length ? 'failed' : backup.state,
+    results: (reports || []).filter((r) => /^backup/i.test(r.task)).slice(0, 5)
+      .map(({ source, result, at, cause }) => ({ source, result, at, cause: cause?.short ?? null })),
+  }));
+}
 
 async function readStatus() {
   const now = Date.now() / 1000;
@@ -145,10 +174,12 @@ async function readStatus() {
       return null;
     }),
   ]);
+  const reports = await readReports();
   return {
     host,
     services: containers && await addStats(applyConfig(containers, config.services), report),
-    backups: judgeBackups(report, config.backups, now),
+    backups: addBackrest(judgeBackups(report, config.backups, now), reports),
+    reports: await alerts.reports(),
     devices: deviceList,
     alerts: alerts.state(),
     sshUser: config.sshUser,
@@ -175,11 +206,36 @@ function isOwnPage(req) {
   return URL.canParse(req.headers.origin || '') && new URL(req.headers.origin).host === req.headers.host;
 }
 
+// What can be switched on and off on the page.
+async function readSettings() {
+  const config = await readConfig(CONFIG);
+  const containers = await readContainers().catch(() => []);
+  return {
+    settings: await settings.read(config),
+    services: applyConfig(containers, config.services).map(({ id, name, icon }) => ({ key: `service/${id}`, name, icon })),
+    backups: ['wiki', 'restic'].map((kind) => ({
+      key: `backup/${kind}`, name: config.backups[kind]?.name || kind, icon: config.backups[kind]?.icon,
+    })),
+  };
+}
+
 async function change(req, url) {
+  // Backrest is no browser page. It proves itself with its token.
+  if (req.method === 'POST' && url === '/message') {
+    const token = new URLSearchParams(req.url.split('?')[1]).get('token');
+    await backrest.receive(token, await readJson(req));
+    return {};
+  }
   if (!isOwnPage(req)) throw new InputError('Not allowed.', 403);
   if (req.method === 'POST' && url === '/api/alerts/test') {
     if (!alerts.state().ready) throw new InputError('Telegram is not set up yet. The README explains how.');
     if (!await alerts.test()) throw new InputError('Wait a few seconds before the next test.', 429);
+    return {};
+  }
+  if (req.method === 'PUT' && url === '/api/settings') return settings.write(await readJson(req));
+  if (req.method === 'DELETE' && url === '/api/reports') {
+    await alerts.clearLog();
+    await backrest.clear();
     return {};
   }
   if (req.method === 'POST' && url === '/api/poweroff') return power.request((await readJson(req))?.pin);
@@ -210,6 +266,13 @@ async function handle(req, res) {
     if (req.method !== 'GET' && req.method !== 'HEAD') return sendJson(200, await change(req, url));
     if (url === '/api/history') return sendJson(200, readHistory(new URLSearchParams(req.url.split('?')[1])));
     if (url === '/api/themes') return sendJson(200, await themes.list());
+    if (url === '/api/settings') return sendJson(200, await readSettings());
+    const reportId = url.match(/^\/api\/reports\/([\w-]+)$/)?.[1];
+    if (reportId) {
+      const report = await alerts.report(reportId);
+      if (!report) throw new InputError('This report no longer exists.', 404);
+      return sendJson(200, report);
+    }
   } catch (err) {
     if (!(err instanceof InputError)) throw err;
     return sendJson(err.status, { error: err.message });

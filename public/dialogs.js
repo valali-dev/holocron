@@ -45,9 +45,10 @@ export async function submitDialog(dialog, action) {
 
 let onDelete = null;
 
-export function askDelete(title, hint, action) {
+export function askDelete(title, hint, action, button = texts.deleteDevice) {
   $('delete-title').textContent = title;
   $('delete-hint').textContent = hint;
+  $('delete-button').textContent = button;
   onDelete = action;
   openDialog($('delete-dialog'));
 }

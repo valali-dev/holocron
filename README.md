@@ -22,7 +22,10 @@ Update: `git pull`, then the same command again.
 | `src/config.js` | Applies `config/services.json` |
 | `src/history.js` | Records one value per minute, keeps 30 days in `data/history.db` (SQLite) |
 | `src/collector.js` | Third container: counts wiki pages and looks at the backups, see below |
-| `src/alerts.js`, `src/telegram.js` | Messages to Telegram, see below |
+| `src/problems.js` | Finds problems and explains them: reason, what to do, command |
+| `src/alerts.js`, `src/telegram.js` | Log of problems and messages to Telegram, see below |
+| `src/settings.js` | Which messages are sent |
+| `src/backrest.js` | Receives the results of Backrest |
 | `src/power.js`, `server/` | Switching the server off, see below |
 | `src/backups.js` | Decides whether the backups are recent enough |
 | `src/ollama.js` | Asks Ollama for installed and loaded models |
@@ -80,8 +83,27 @@ Set up: create a bot with @BotFather and put its token into `.env` in this folde
 `docker compose up -d`, write anything to the bot, then `docker compose exec holocron node src/telegram-id.js` shows the
 chat ID. After adding it, run `docker compose up -d` once more and use "Send test message" in the menu.
 
-`alerts` in `config/services.json` switches each kind on or off and sets `serviceMinutes`. `"alerts": false` on a single
-service leaves out only that one.
+"Choose messages" in the menu switches every kind, every service and every backup on or off, and sets how long a service
+may be down first. This is stored in `data/settings.json`. Until something is saved there, `alerts` in
+`config/services.json` applies. What cannot be sent is sent later.
+
+## Reports
+
+Every problem is listed on the page with its reason, what to do and a command for the server, also when its message is
+switched off. Open problems are at the top of the page, the last 100 are kept in `data/alerts.json`.
+
+Why a service stopped comes from Docker. `docker-proxy.js` passes on only exit code, lack of memory, Docker's own error,
+number of restarts and the last health check. Logs stay closed, because they can contain passwords and the page is open.
+
+Why a restic backup failed is known only to Backrest. It can report to Holocron, which answers like a Gotify server:
+
+1. Put `REPORT_TOKEN=` with at least 16 characters into `.env` and run `docker compose up -d`.
+2. In Backrest, edit the repository and add a Gotify hook. Base URL: the address of Holocron, token: the same token, title:
+   a name for the device, text: unchanged. Conditions: `SNAPSHOT_SUCCESS`, `SNAPSHOT_WARNING`, `SNAPSHOT_ERROR`,
+   `CHECK_SUCCESS`, `CHECK_ERROR`.
+
+The error text is shown only on the page, Telegram gets a general reason. Logins in addresses are removed. If the server
+itself cannot be reached, no report arrives either, and the backup is reported as too old later.
 
 ## Power off and SSH
 
@@ -147,3 +169,4 @@ Every minute, also when nobody has the page open. One point in the chart is 1 mi
 - [x] History, numbers from the services, backup status, own themes
 - [x] Messages to Telegram
 - [x] Power off with PIN, SSH command
+- [x] Reports with reasons, choice of messages, results of Backrest

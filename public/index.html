@@ -36,6 +36,7 @@
     <div class="menu-part">
       <h3 data-text="alerts"></h3>
       <p class="detail" id="alerts-state"></p>
+      <button class="button" id="alerts-choose" data-text="alertsChoose"></button>
       <button class="button" id="alerts-test" data-text="alertsTest"></button>
       <p class="form-error" id="alerts-error" role="alert"></p>
     </div>
@@ -78,6 +79,14 @@
     <section>
       <div class="heading"><h2 data-text="backups"></h2></div>
       <div class="grid" id="backups"></div>
+    </section>
+    <section id="reports-section">
+      <div class="heading">
+        <h2 data-text="reports"></h2>
+        <button class="button" id="reports-clear" data-text="reportsClearButton" data-label="reportsClear" hidden></button>
+      </div>
+      <div class="report-list" id="reports"></div>
+      <button class="button" id="reports-more" hidden></button>
     </section>
   </main>
 
@@ -134,6 +143,30 @@
     </div>
   </dialog>
 
+  <dialog id="report-dialog" class="wide" aria-labelledby="report-title">
+    <div class="dialog-body">
+      <div class="dialog-head">
+        <h2 id="report-title"></h2>
+        <button type="button" class="button icon-only quiet" data-close data-label="close"><svg aria-hidden="true"><use href="/icons.svg#close"/></svg></button>
+      </div>
+      <div id="report-body"></div>
+      <div class="buttons"><button type="button" class="button" id="report-copy" data-text="reportCopy"></button></div>
+    </div>
+  </dialog>
+
+  <dialog id="settings-dialog" aria-labelledby="settings-title">
+    <form>
+      <h2 id="settings-title" data-text="settingsTitle"></h2>
+      <p class="detail" data-text="settingsIntro"></p>
+      <div id="settings-fields"></div>
+      <p class="form-error" role="alert"></p>
+      <div class="buttons">
+        <button type="button" class="button" data-close data-text="cancel"></button>
+        <button class="button primary" data-text="save"></button>
+      </div>
+    </form>
+  </dialog>
+
   <dialog id="delete-dialog" aria-labelledby="delete-title">
     <form>
       <h2 id="delete-title"></h2>
@@ -141,7 +174,7 @@
       <p class="form-error" role="alert"></p>
       <div class="buttons">
         <button type="button" class="button" data-close data-text="cancel"></button>
-        <button class="button danger" data-text="deleteDevice"></button>
+        <button class="button danger" id="delete-button"></button>
       </div>
     </form>
   </dialog>

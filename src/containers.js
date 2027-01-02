@@ -81,12 +81,23 @@ export function createContainerReader(proxy, { maxSampleAge = 10000 } = {}) {
     }
     samples = after;
 
+    // For everything that is not simply running: why?
+    const reasons = new Map(await Promise.all(list
+      .filter((c) => c.State !== 'created' && parseState(c.State, c.Status).state !== 'running')
+      .map(async (c) => [c.Id, await get(`/containers/${c.Id}/state`).catch(() => null)])));
+
     return list.map((c) => {
       const result = {
         id: (c.Names?.[0] || c.Id.slice(0, 12)).replace(/^\//, ''),
         ports: publicPorts(c.Ports),
         ...parseState(c.State, c.Status),
       };
+      const reason = reasons.get(c.Id);
+      if (reason) {
+        result.reason = reason;
+        // Killed for lack of memory looks like "docker stop" otherwise.
+        if (reason.oomKilled && result.state === 'stopped') result.state = 'crashed';
+      }
       if (c.State === 'running') {
         const now = after.get(c.Id);
         const old = before.get(c.Id);

@@ -193,6 +193,27 @@ section { margin-top: 32px; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr)); gap: 14px; }
 .grid > .detail, .grid > .status { grid-column: 1 / -1; margin: 0; }
 
+/* Reports: open problems move to the top of the page */
+main { display: flex; flex-direction: column; }
+#reports-section.open { order: -1; }
+.report-list { display: grid; gap: 10px; }
+.report { display: flex; align-items: center; gap: 12px; padding: 12px 18px; }
+.report > div { flex: 1; min-width: 0; }
+.report .status { margin: 0; font-size: 1rem; overflow-wrap: anywhere; }
+.report .detail { margin: 2px 0 0 26px; }
+.report-list > .detail { margin: 0; }
+#reports-more { margin-top: 12px; align-self: flex-start; }
+#report-body { display: grid; gap: 16px; min-width: 0; }
+#report-body h3 { margin-bottom: 4px; font-size: 1rem; font-weight: 600; }
+#report-body pre {
+  margin: 0 0 8px;
+  padding: 10px 12px;
+  background: var(--track);
+  font: 0.85rem/1.5 ui-monospace, Consolas, monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 /* Cards */
 .card { min-width: 0; padding: 16px 18px; }
 .card h3 { font-size: 0.95rem; font-weight: 400; color: var(--text-muted); }
@@ -298,6 +319,15 @@ dialog input::placeholder { color: var(--text-muted); opacity: 0.8; }
 .form-error:empty { display: none; }
 .buttons { display: flex; justify-content: flex-end; gap: 10px; margin-top: 4px; }
 .buttons .button { min-height: 42px; }
+
+/* Settings */
+#settings-fields { display: grid; gap: 14px; }
+#settings-fields fieldset { display: grid; gap: 2px; margin: 0; padding: 10px 0 0; border: 0; border-top: 1px solid var(--seam); }
+#settings-fields label { display: flex; align-items: center; gap: 10px; min-height: 38px; color: var(--text); cursor: pointer; }
+#settings-fields .sub { margin-left: 28px; color: var(--text-muted); }
+#settings-fields input { flex: none; width: 18px; min-height: 18px; height: 18px; padding: 0; accent-color: var(--action); }
+#settings-fields label:has(input:disabled) { opacity: 0.5; cursor: default; }
+#settings-fields select { min-height: 38px; margin-left: auto; padding: 4px 8px; border: 1px solid var(--edge); background: var(--surface); color: var(--text); font: inherit; }
 
 /* History */
 .ranges { display: flex; flex-wrap: wrap; gap: 8px; }

@@ -36,6 +36,7 @@ test('the proxy lets nothing but the two requests through', () => {
     ['POST', `/containers/${id}/stop`],
     ['DELETE', `/containers/${id}`],
     ['GET', `/containers/${id}/json`],
+    ['POST', `/containers/${id}/state`],
     ['GET', `/containers/${id}/logs`],
     ['GET', `/containers/${id}/archive?path=/`],
     ['GET', `/containers/${id}/stats/../json`],

@@ -28,13 +28,19 @@ export function statLines(stats) {
   return [];
 }
 
-export function backupLines({ last, count, size }) {
+export function backupLines({ last, count, size, results = [] }) {
   return [
     last && fill(texts.backupLast, { time: ago(last) }),
     count && [
       count === 1 ? texts.backupCountOne : fill(texts.backupCount, { n: count }),
       size && fill(texts.backupSize, { size: bytes(size) }),
     ].filter(Boolean).join(', '),
+    ...results.map(({ source, result, at, cause }) => fill(texts.backupResult, {
+      name: source || texts.backupSourceNone,
+      result: texts.backupResults[result],
+      time: ago(at),
+      cause: cause && result !== 'ok' ? `, ${cause}` : '',
+    })),
   ].filter(Boolean);
 }
 
